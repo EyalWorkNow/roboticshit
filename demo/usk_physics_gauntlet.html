@@ -76,7 +76,7 @@
             background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:6px 8px}
   .zone-row .zl{font:500 11px "IBM Plex Mono",monospace; color:var(--muted)}
   .zone-x{background:none; border:none; color:var(--halt); cursor:pointer; font-size:14px; padding:0}
-  .obj-row{display:grid; grid-template-columns:26px 44px 1fr 56px; gap:8px; align-items:center}
+  .obj-row{display:grid; grid-template-columns:20px 40px 66px 1fr 1fr 52px; gap:7px; align-items:center}
   .obj-row .on{font:500 12px "IBM Plex Mono",monospace; color:var(--muted)}
   .chaosnote{font:500 11px "IBM Plex Mono",monospace; color:var(--faint)}
   .charts{display:grid; gap:14px; margin-top:14px}
@@ -101,6 +101,27 @@
   .note p{color:var(--muted); font-size:13.5px}
   .note b{color:var(--ink); font-weight:600}
   footer{margin-top:24px; color:var(--faint); font:500 12px "IBM Plex Mono",monospace}
+  /* collapsible console sections */
+  details.sec{border-top:1px solid var(--line2,var(--line)); padding-top:6px}
+  details.sec summary{cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px;
+      font:600 12.5px "Chakra Petch",monospace; letter-spacing:1px; text-transform:uppercase; color:var(--s-est)}
+  details.sec summary::-webkit-details-marker{display:none}
+  details.sec summary::before{content:"▸"; color:var(--faint); transition:transform .15s}
+  details.sec[open] summary::before{transform:rotate(90deg)}
+  details.sec>*:not(summary){margin-top:8px}
+  .hint{font:500 11px "IBM Plex Mono",monospace; color:var(--faint)}
+  .obst-row{display:grid; grid-template-columns:20px 1fr 1fr 1fr 1fr 22px; gap:6px; align-items:center;
+      background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:6px 8px}
+  .scenehint{position:absolute; left:12px; bottom:10px; font:500 11.5px "IBM Plex Mono",monospace;
+      color:var(--faint); pointer-events:none; background:var(--panel2); border:1px solid var(--line);
+      border-radius:5px; padding:4px 9px; opacity:.9}
+  /* dashboard customization */
+  #custombar{display:none; margin-bottom:14px; padding:12px 16px; align-items:center; gap:14px; flex-wrap:wrap}
+  #custombar.show{display:flex}
+  #custombar .cb{display:flex; align-items:center; gap:6px; font:500 12px "IBM Plex Mono",monospace; color:var(--muted)}
+  #custombar input[type=checkbox]{accent-color:var(--s-est); width:15px; height:15px}
+  #custombar .pl{font:600 11px "Chakra Petch",monospace; letter-spacing:1px; color:var(--faint); text-transform:uppercase}
+  .dash-hidden{display:none !important}
 </style>
 
 <header>
@@ -112,10 +133,22 @@
     friction, payloads, and <b>zones you drop into the arena</b>. The controller never sees your
     controls; it re-identifies everything from torque and motion alone.</p>
   </div>
-  <div class="livechip cal" id="chip">◌ SELF-CALIBRATING</div>
+  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+    <button class="fbtn" id="custom" aria-pressed="false">⚙ CUSTOMIZE VIEW</button>
+    <div class="livechip cal" id="chip">◌ SELF-CALIBRATING</div>
+  </div>
 </header>
 
-<div class="proof">
+<div class="panel" id="custombar" role="group" aria-label="dashboard customization">
+  <span class="pl">Presets</span>
+  <button class="fbtn" data-preset="full">FULL</button>
+  <button class="fbtn" data-preset="operator">OPERATOR</button>
+  <button class="fbtn" data-preset="minimal">MINIMAL</button>
+  <span class="pl">Panels</span>
+  <span id="cbholder" style="display:flex;gap:14px;flex-wrap:wrap"></span>
+</div>
+
+<div class="proof" id="p_proof">
   <div class="tile"><div class="lab">deliveries</div><div class="val" id="m_cyc">0</div></div>
   <div class="tile"><div class="lab">events absorbed</div><div class="val" id="m_ev">0</div></div>
   <div class="tile"><div class="lab">mean re-adapt</div><div class="val" id="m_rt">—<span class="un"> ms</span></div></div>
@@ -127,6 +160,7 @@
 <div class="stage">
   <div class="panel scenewrap">
     <canvas id="scene" width="1400" height="900" aria-label="side view of the articulated arm arena"></canvas>
+    <div class="scenehint">✥ drag objects · platform · zones · obstacles directly</div>
     <div class="verdictbox" id="vbox">
       <div>
         <div class="big">⛔ SAFE HALT</div>
@@ -137,53 +171,71 @@
     </div>
   </div>
 
-  <div class="panel console">
-    <h2>Arena physics</h2>
-    <div class="slider"><label for="s_gmag">gravity</label><input type="range" id="s_gmag" min="1" max="16" step="0.1" value="9.81"><output id="o_gmag">9.8 m/s²</output></div>
-    <div class="slider"><label for="s_gtilt">gravity tilt</label><input type="range" id="s_gtilt" min="-25" max="25" step="1" value="0"><output id="o_gtilt">0°</output></div>
-    <div class="slider"><label for="s_gain">motor gain</label><input type="range" id="s_gain" min="0.05" max="1.5" step="0.01" value="1"><output id="o_gain">1.00</output></div>
-    <div class="slider"><label for="s_fric">joint friction</label><input type="range" id="s_fric" min="0.1" max="3" step="0.05" value="0.8"><output id="o_fric">0.80</output></div>
-    <div class="slider"><label for="s_noise">sensor noise</label><input type="range" id="s_noise" min="0" max="0.03" step="0.001" value="0.004"><output id="o_noise">4 mrad/s</output></div>
-    <div class="btnrow">
-      <button class="fbtn" id="f_mass">FAULT: payload ×2</button>
-      <button class="fbtn danger" id="f_motor">FAULT: motor 8%</button>
-      <button class="fbtn" id="f_recal">RECALIBRATE BODY</button>
-    </div>
+  <div class="panel console" id="p_console">
+    <details class="sec" open data-sec="physics">
+      <summary>Arena physics</summary>
+      <div class="slider"><label for="s_gmag">gravity</label><input type="range" id="s_gmag" min="1" max="16" step="0.1" value="9.81"><output id="o_gmag">9.8 m/s²</output></div>
+      <div class="slider"><label for="s_gtilt">gravity tilt</label><input type="range" id="s_gtilt" min="-25" max="25" step="1" value="0"><output id="o_gtilt">0°</output></div>
+      <div class="slider"><label for="s_gain">motor gain</label><input type="range" id="s_gain" min="0.05" max="1.5" step="0.01" value="1"><output id="o_gain">1.00</output></div>
+      <div class="slider"><label for="s_fric">joint friction</label><input type="range" id="s_fric" min="0.1" max="3" step="0.05" value="0.8"><output id="o_fric">0.80</output></div>
+      <div class="slider"><label for="s_noise">sensor noise</label><input type="range" id="s_noise" min="0" max="0.03" step="0.001" value="0.004"><output id="o_noise">4 mrad/s</output></div>
+      <div class="btnrow">
+        <button class="fbtn" id="f_mass">FAULT: payload ×2</button>
+        <button class="fbtn danger" id="f_motor">FAULT: motor 8%</button>
+        <button class="fbtn" id="f_recal">RECALIBRATE BODY</button>
+      </div>
+    </details>
 
-    <h2>Zones — drop physics into the arena</h2>
-    <div class="btnrow">
-      <select id="ztype" aria-label="zone type">
-        <option value="well">⬇ gravity well</option>
-        <option value="wind">➡ wind / pressure</option>
-        <option value="visc">≋ viscous fluid</option>
-        <option value="slip">⌁ slippery floor</option>
-      </select>
-      <button class="fbtn" id="zadd">ADD ZONE</button>
-    </div>
-    <div id="zonelist" style="display:flex;flex-direction:column;gap:6px"></div>
+    <details class="sec" open data-sec="zones">
+      <summary>Zones — area physics</summary>
+      <div class="btnrow">
+        <select id="ztype" aria-label="zone type">
+          <option value="well">⬇ gravity well</option>
+          <option value="wind">➡ wind / pressure</option>
+          <option value="visc">≋ viscous fluid</option>
+          <option value="slip">⌁ slippery floor</option>
+        </select>
+        <button class="fbtn" id="zadd">ADD ZONE</button>
+      </div>
+      <div class="hint">drag a zone in the arena to move it · sliders: position / width / strength</div>
+      <div id="zonelist" style="display:flex;flex-direction:column;gap:6px"></div>
+    </details>
 
-    <h2>Objects — the arm delivers each in turn</h2>
-    <div id="objlist" style="display:flex;flex-direction:column;gap:6px"></div>
+    <details class="sec" open data-sec="obstacles">
+      <summary>Obstacles — solid barriers</summary>
+      <div class="btnrow"><button class="fbtn" id="oadd">ADD OBSTACLE</button></div>
+      <div class="hint">the arm avoids them (potential field) and physically collides if pushed ·
+      drag in the arena · sliders: x / height-pos / width / height</div>
+      <div id="obstlist" style="display:flex;flex-direction:column;gap:6px"></div>
+    </details>
 
-    <h2>Chaos — randomized proof</h2>
-    <div class="btnrow">
-      <button class="fbtn" id="chaos" aria-pressed="false">CHAOS: OFF</button>
-      <button class="fbtn" id="chaosfail" aria-pressed="false">+ failures</button>
-      <button class="fbtn" id="spd" aria-pressed="false">SPEED 1×</button>
-    </div>
-    <div class="chaosnote">CHAOS randomizes a parameter, an object, or a ZONE every 2.5–4.5 s.
-    The controller is never told — it must detect the change from the innovation alone.</div>
+    <details class="sec" open data-sec="objects">
+      <summary>Objects — mass · shape · size</summary>
+      <div class="hint">drag any object in the arena to reposition it · changes apply live</div>
+      <div id="objlist" style="display:flex;flex-direction:column;gap:6px"></div>
+    </details>
+
+    <details class="sec" open data-sec="chaos">
+      <summary>Chaos — randomized proof</summary>
+      <div class="btnrow">
+        <button class="fbtn" id="chaos" aria-pressed="false">CHAOS: OFF</button>
+        <button class="fbtn" id="chaosfail" aria-pressed="false">+ failures</button>
+        <button class="fbtn" id="spd" aria-pressed="false">SPEED 1×</button>
+      </div>
+      <div class="chaosnote">CHAOS randomizes a parameter, an object, or a ZONE every 2.5–4.5 s.
+      The controller is never told — it must detect the change from the innovation alone.</div>
+    </details>
   </div>
 </div>
 
-<div class="charts">
-  <div class="panel chart">
+<div class="charts" id="p_charts">
+  <div class="panel chart" id="p_ch1">
     <div class="chead">
       <div class="ctitle">Supervisor innovation (model consistency) — spikes are physics changes being detected</div>
     </div>
     <div class="cwrap"><canvas id="ch_res" width="1220" height="150"></canvas><div class="tip" id="tip_res"></div></div>
   </div>
-  <div class="panel chart">
+  <div class="panel chart" id="p_ch2">
     <div class="chead">
       <div class="ctitle">Identification — wrist responsiveness α₃ (payload-sensitive)</div>
       <div class="legend"><span><span class="sw" style="background:var(--s-est)"></span>estimate Â₃₃</span>
@@ -191,18 +243,18 @@
     </div>
     <div class="cwrap"><canvas id="ch_a" width="1220" height="170"></canvas><div class="tip" id="tip_a"></div></div>
   </div>
-  <div class="panel chart">
+  <div class="panel chart" id="p_ch3">
     <div class="chead"><div class="ctitle">End-effector distance to target</div></div>
     <div class="cwrap"><canvas id="ch_d" width="1220" height="150"></canvas><div class="tip" id="tip_d"></div></div>
   </div>
 </div>
 
-<div class="panel logpanel">
+<div class="panel logpanel" id="p_log">
   <h2>Event log</h2>
   <ul id="log"></ul>
 </div>
 
-<div class="notes">
+<div class="notes" id="p_notes">
   <div class="note"><h3>Train first, then work</h3>
     <p>On start (and on RECALIBRATE) the arm <b>babbles</b>: small joint wiggles while two identifiers
     watch — one recovers the <b>link lengths</b> (end-effector position is linear in them), the other
@@ -303,7 +355,7 @@ function solve3(A,b){
   return out;
 }
 const ZERO_F=()=>[0,0];
-function armStep(tauCmd,dt){
+function armStep(tauCmd,dt,extF){
   const M=new Float64Array(9), zq=[0,0,0];
   for(let j=0;j<3;++j){
     const e=[0,0,0]; e[j]=1;
@@ -313,6 +365,10 @@ function armStep(tauCmd,dt){
   const bias=rne(arm.q,arm.qd,zq,fieldAt);
   const visc=viscMult();
   const rhs=[0,1,2].map(i=>arm.gain*tauCmd[i]-bias[i]-arm.fric*visc*arm.qd[i]);
+  if(extF&&(extF[0]||extF[1])){          // obstacle contact: tau_ext = J^T F
+    const Jt=jac(arm.L,arm.q);
+    for(let i=0;i<3;++i) rhs[i]+=Jt[i]*extF[0]+Jt[3+i]*extF[1];
+  }
   const qdd=solve3([...M],rhs);
   for(let i=0;i<3;++i){ arm.qd[i]+=qdd[i]*dt; arm.q[i]+=arm.qd[i]*dt; }
   return qdd;
@@ -343,6 +399,8 @@ function jac(lens,q){
 const env = { gmag:9.81, gtilt:0, noise:0.004 };
 const zones = [];  // {id,type,x,w,s}
 let zid = 0;
+const obstacles = [];  // {id,x,z,w,h} solid barriers
+let obid = 0;
 function fieldAt(p){
   let gx=env.gmag*Math.sin(env.gtilt), gz=-env.gmag*Math.cos(env.gtilt);
   for(const z of zones){
@@ -358,6 +416,25 @@ function viscMult(){
   for(const z of zones)
     if(z.type==='visc'&&ee[0]>=z.x-z.w/2&&ee[0]<=z.x+z.w/2) m+=z.s;
   return m;
+}
+function eeVel(){
+  const J=jac(arm.L,arm.q);
+  return [J[0]*arm.qd[0]+J[1]*arm.qd[1]+J[2]*arm.qd[2],
+          J[3]*arm.qd[0]+J[4]*arm.qd[1]+J[5]*arm.qd[2]];
+}
+function eeContactF(ee){
+  const F=[0,0], v=eeVel();
+  if(ee[1]<0.03) F[1]+=600*(0.03-ee[1])-40*Math.min(v[1],0);
+  for(const ob of obstacles){
+    if(ee[0]<=ob.x||ee[0]>=ob.x+ob.w||ee[1]<=ob.z||ee[1]>=ob.z+ob.h) continue;
+    const pl=ee[0]-ob.x, pr=ob.x+ob.w-ee[0], pb=ee[1]-ob.z, pt=ob.z+ob.h-ee[1];
+    const m=Math.min(pl,pr,pb,pt);
+    if(m===pl)      F[0]-=600*pl+40*Math.max(v[0],0);
+    else if(m===pr) F[0]+=600*pr-40*Math.min(v[0],0);
+    else if(m===pb) F[1]-=600*pb+40*Math.max(v[1],0);
+    else            F[1]+=600*pt-40*Math.min(v[1],0);
+  }
+  return F;
 }
 function slipAt(x){
   for(const z of zones)
@@ -386,7 +463,10 @@ function scatterObjects(){
 function objStep(o,dt){  // free dynamics after release: fall, land, slide on slip zones
   if(o.state!=='free') return;
   const onPlat = Math.abs(o.p[0]-platform.x)<platform.w/2;
-  const floorZ = (onPlat?platform.h:0)+o.size/2;
+  let floorZ = (onPlat?platform.h:0)+o.size/2;
+  for(const ob of obstacles)
+    if(o.p[0]>ob.x&&o.p[0]<ob.x+ob.w&&o.p[1]>=ob.z+ob.h*0.6)
+      floorZ=Math.max(floorZ,ob.z+ob.h+o.size/2);
   const g=fieldAt(o.p);
   o.v[0]+=g[0]*dt; o.v[1]+=g[1]*dt;
   o.p[0]+=o.v[0]*dt; o.p[1]+=o.v[1]*dt;
@@ -412,7 +492,8 @@ const ja = {
     for(let k=0;k<3;++k){ f[k]=tau[k]; f[3+k]=Math.cos(phi[k]); f[6+k]=Math.sin(phi[k]); f[9+k]=-qd[k]; }
     return f;
   },
-  observe(qdd,tau,phi,qd,sat){
+  observe(qdd,tau,phi,qd,sat,exo){
+    if(exo) return;   // explained by a declared fact (contact/aftermath/speed regime)
     const f=this.regress(tau,phi,qd);
     if(this.cool>0)--this.cool;
     let worst=0; const pred=[0,0,0];
@@ -480,7 +561,7 @@ cal.init();
 const M={cyc:0,ev:0,halts:0,rts:[],t:0};
 const ex={mode:'CAL', calT:0, calQ0:[...arm.q], obj:0, phase:'REACH', segT:0, retried:0,
           iw:[0,0,0], ix:0, iz:0, qh:[1.2,-0.9,-0.4], best:1e9, stall:0, lastTau:[0,0,0],
-          grasped:-1, dist:1};
+          grasped:-1, dist:1, contactCool:0, staged:false};
 let halted=false, pendingEvent=null;
 function log(msg,kind=""){
   const li=document.createElement("li"); li.className=kind;
@@ -496,9 +577,22 @@ function checkReadapt(){
   }
 }
 function targetPos(){
-  if(ex.phase==='REACH'){ const o=objs[ex.obj]; return [o.p[0], o.p[1]+0.02]; }
-  if(ex.phase==='CARRY') return [platform.x, platform.h+objs[ex.obj].size+0.06];
-  return [arm.base[0]+0.55*(platform.x>0?-0.5:0.5), 0.75];  // retreat pose, clear of platform
+  if(ex.phase==='WEIGH') return ex.weighTgt;
+  let tg;
+  if(ex.phase==='REACH'){ const o=objs[ex.obj]; tg=[o.p[0], o.p[1]+0.02]; }
+  else if(ex.phase==='CARRY') tg=[platform.x, platform.h+objs[ex.obj].size+0.06];
+  else return [arm.base[0]+0.55*(platform.x>0?-0.5:0.5), 0.75];
+  // approach-from-above (latched): a goal at the foot of an obstacle traps the
+  // direct approach in an attraction/repulsion equilibrium
+  const eep=fk(arm.q).p[3];
+  for(const ob of obstacles){
+    const hd=Math.max(0, ob.x-tg[0], tg[0]-(ob.x+ob.w));
+    if(hd<0.25 && ob.z+ob.h>tg[1]-0.05){
+      if(Math.abs(eep[0]-tg[0])<0.12 && eep[1]>tg[1]+0.12) ex.staged=true;
+      if(!ex.staged) return [tg[0], Math.max(tg[1]+0.35, ob.z+ob.h+0.18)];
+    }
+  }
+  return tg;
 }
 function nextObject(){
   let n=0;
@@ -508,7 +602,7 @@ function nextObject(){
     log("all objects delivered — arena re-randomized","ok");
   }
   ex.obj=objs.findIndex(o=>!o.delivered);
-  ex.phase='REACH'; ex.segT=0; ex.retried=0; ex.best=1e9; ex.stall=0;
+  ex.phase='REACH'; ex.segT=0; ex.retried=0; ex.best=1e9; ex.stall=0; ex.staged=false;
 }
 function doHalt(reason){
   halted=true; M.halts++;
@@ -572,6 +666,19 @@ function simStep(){
   }
 
   // ---- task control (port of the validated C++ loop) ----
+  if(ex.phase==='WEIGH'){
+    ex.weighT+=DT;
+    if(ex.weighT>1.0){
+      const tffPost=ja.gravFF(phi);
+      const jp=fk(arm.q).p;
+      let bj=0, bl=0;
+      for(let j=0;j<3;++j){ const lv=Math.abs(ee[0]-jp[j][0]); if(lv>bl){bl=lv;bj=j;} }
+      const mhat=Math.abs(tffPost[bj]-ex.tffPre[bj])/(env.gmag*Math.max(bl,0.12));
+      const o=objs[ex.obj];
+      log(`weighed the ${o.name}: ≈${mhat.toFixed(1)} kg (true ${o.mass.toFixed(1)} kg) — model retrained, carrying`,"ok");
+      ex.phase='CARRY'; ex.segT=0; ex.best=1e9; ex.stall=0;
+    }
+  }
   const tgt=targetPos();
   const e=[tgt[0]-ee[0], tgt[1]-ee[1]];
   const dist=Math.hypot(e[0],e[1]);
@@ -580,28 +687,35 @@ function simStep(){
   ex.segT+=DT;
 
   // terminal
-  if(dist<0.045&&spd<0.35){
+  if(ex.phase!=='WEIGH'&&dist<0.045&&spd<0.35){
     if(ex.phase==='REACH'){
       const o=objs[ex.obj];
       if(Math.hypot(ee[0]-o.p[0],ee[1]-o.p[1])<0.11){
         ex.grasped=ex.obj; o.state='held'; arm.payload=o.mass;
-        log(`grasped the ${o.name} (${o.mass.toFixed(1)} kg) — wrist plant changed`,"ok");
-        noteEvent("grasp: payload attached");
-        ex.phase='CARRY';
+        // CAUSAL adaptation: the system KNOWS it changed its own plant — reset
+        // proactively instead of waiting for the innovation to notice (spec L5:
+        // grasp is a fact, not a surprise)
+        ex.tffPre=ja.gravFF(phi);
+        ja.init(); ja.resEma=Math.max(ja.resEma,0.8);
+        ex.weighT=0; ex.weighTgt=[ee[0],ee[1]+0.04];
+        log(`grasped the ${o.name} — weighing before carry…`,"ok");
+        noteEvent("grasp: payload attached (causal reset)");
+        ex.phase='WEIGH';
       } else { log("grip closed on nothing — re-approaching","bad"); }
     } else if(ex.phase==='CARRY'){
       const o=objs[ex.obj];
       o.state='free'; o.p=[ee[0],ee[1]-0.02]; o.v=[0,0];
       ex.grasped=-1; arm.payload=0;
       o.delivered=true; o.pendingCheck=M.t+1.2;
+      ja.init(); ja.resEma=Math.max(ja.resEma,0.6);  // causal reset on release too
       log(`released the ${o.name} over the platform`,"");
-      noteEvent("release: payload detached");
+      noteEvent("release: payload detached (causal reset)");
       ex.phase='RETREAT';
     } else {
       // verify deliveries that settled
       nextObject();
     }
-    ex.segT=0; ex.retried=0; ex.best=1e9; ex.stall=0; ex.ix=ex.iz=0;
+    ex.segT=0; ex.retried=0; ex.best=1e9; ex.stall=0; ex.ix=ex.iz=0; ex.staged=false;
     return;
   }
   if(ex.segT>14){
@@ -619,7 +733,22 @@ function simStep(){
   ex.iz=Math.max(-0.15,Math.min(0.15,ex.iz+1.5*e[1]*DT));
   const J=jac(cal.th,arm.q);
   const vmag=Math.min(0.7,1.1*Math.sqrt(Math.max(dist,1e-9)));
-  const vx=vmag*e[0]/Math.max(dist,1e-9)+ex.ix, vz=vmag*e[1]/Math.max(dist,1e-9)+ex.iz;
+  let vx=vmag*e[0]/Math.max(dist,1e-9)+ex.ix, vz=vmag*e[1]/Math.max(dist,1e-9)+ex.iz;
+  // obstacle avoidance: repulsive potential around each barrier
+  for(const ob of obstacles){
+    const cxp=Math.max(ob.x,Math.min(ee[0],ob.x+ob.w));
+    const czp=Math.max(ob.z,Math.min(ee[1],ob.z+ob.h));
+    let dx=ee[0]-cxp, dz=ee[1]-czp, d=Math.hypot(dx,dz);
+    if(d<1e-6){ dx=0; dz=1; d=1e-6; }
+    const R=0.20, goalFade=Math.min(1,dist/0.30);
+    if(d<R){
+      const k=0.9*goalFade*(R-d)/R;
+      vx+=dx/d*k; vz+=dz/d*k;
+      let tx=-dz/d, tz=dx/d;              // tangential swirl: route over the top
+      if(tz<0){ tx=-tx; tz=-tz; }
+      vx+=tx*k*0.9; vz+=tz*k*0.9;
+    }
+  }
   const A=J[0]*J[0]+J[1]*J[1]+J[2]*J[2]+0.01, B=J[0]*J[3]+J[1]*J[4]+J[2]*J[5],
         C=J[3]*J[3]+J[4]*J[4]+J[5]*J[5]+0.01, det=A*C-B*B;
   const wx=(C*vx-B*vz)/det, wz=(-B*vx+A*vz)/det;
@@ -645,10 +774,16 @@ function simStep(){
   const sat=mx>TAU_MAX;
   if(sat) for(let j=0;j<3;++j) tau[j]*=TAU_MAX/mx;
   ex.lastTau=tau;
-  armStep(tau,DT);
+  let Fc=eeContactF(ee);
+  const fm=Math.hypot(Fc[0],Fc[1]);
+  if(fm>40){ Fc[0]*=40/fm; Fc[1]*=40/fm; }              // soft walls
+  if(Fc[0]||Fc[1]) ex.contactCool=300;
+  const exo=(ex.contactCool>0)||Math.max(...arm.qd.map(Math.abs))>4.0;
+  if(ex.contactCool>0)--ex.contactCool;
+  armStep(tau,DT,Fc);
   // held object follows the gripper
   if(ex.grasped>=0){ const ee2=fk(arm.q).p[3]; const o=objs[ex.grasped]; o.p=[ee2[0],ee2[1]-0.02]; }
-  ja.observe([0,1,2].map(j=>(arm.qd[j]-qdb[j])/DT),tau,phi,qdb,sat);
+  ja.observe([0,1,2].map(j=>(arm.qd[j]-qdb[j])/DT),tau,phi,qdb,sat,exo);
   if(ja.pinned>400){ doHalt("adaptation innovation unrecoverable — motor gain outside declared envelope [0.65, 1.5]; never extrapolate"); return; }
   checkReadapt();
   pushSample(dist);
@@ -657,6 +792,11 @@ function simStep(){
 // delivery verification (after objects settle)
 setInterval(()=>{
   for(const o of objs){
+    if(o.state==='rest')
+      for(const ob of obstacles)
+        if(o.p[0]>ob.x&&o.p[0]<ob.x+ob.w&&o.p[1]<ob.z+ob.h){
+          o.p[1]=ob.z+ob.h+o.size/2; o.state='free'; break;
+        }
     // rescue: a zone can shove an object beyond the arm's reach — respawn it
     if(o.state==='rest'&&Math.abs(o.p[0])>0.98){
       o.p=[rng(0.3,0.9)*(rnd()<0.5?-1:1), o.size/2]; o.v=[0,0]; o.delivered=false;
@@ -759,21 +899,55 @@ function refreshZoneUI(){
     el.appendChild(row);
   }
 }
+// obstacles UI
+function addObst(){
+  if(obstacles.length>=4){ log("obstacle limit (4) reached","bad"); return; }
+  const side=rnd()<0.5?-1:1;               // never over the base pedestal
+  obstacles.push({id:++obid, x:side>0?rng(0.25,0.7):rng(-0.75,-0.4), z:0, w:0.16, h:rng(0.3,0.55)});
+  refreshObstUI(); noteEvent("obstacle erected");
+}
+$("oadd").onclick=addObst;
+function refreshObstUI(){
+  const el=$("obstlist");
+  el.innerHTML="";
+  for(const ob of obstacles){
+    const row=document.createElement("div");
+    row.className="obst-row";
+    row.innerHTML=`<span style="color:var(--muted)">▦</span>
+      <input type="range" min="-1" max="0.85" step="0.01" value="${ob.x}" aria-label="obstacle x">
+      <input type="range" min="0" max="0.8" step="0.01" value="${ob.z}" aria-label="obstacle base height">
+      <input type="range" min="0.06" max="0.5" step="0.01" value="${ob.w}" aria-label="obstacle width">
+      <input type="range" min="0.08" max="0.8" step="0.01" value="${ob.h}" aria-label="obstacle height">
+      <button class="zone-x" aria-label="remove obstacle">✕</button>`;
+    const [rx,rz,rw,rh]=row.querySelectorAll("input");
+    rx.oninput=e=>{ ob.x=+e.target.value; };
+    rz.oninput=e=>{ ob.z=+e.target.value; };
+    rw.oninput=e=>{ ob.w=+e.target.value; };
+    rh.oninput=e=>{ ob.h=+e.target.value; };
+    row.querySelector("button").onclick=()=>{ obstacles.splice(obstacles.indexOf(ob),1); refreshObstUI(); noteEvent("obstacle removed"); };
+    el.appendChild(row);
+  }
+}
 // objects UI
 const OICON=['▪','●','▬','◦'];
+const SHAPES=['cube','ball','rod','ring'];
 function refreshObjUI(){
   const el=$("objlist");
   el.innerHTML="";
   objs.forEach((o,i)=>{
     const row=document.createElement("div");
     row.className="obj-row";
-    row.innerHTML=`<span style="color:var(--s-true)">${OICON[i]}</span><span class="on">${o.name}</span>
-      <input type="range" min="0.2" max="5" step="0.1" value="${o.mass}" aria-label="${o.name} mass">
+    row.innerHTML=`<span style="color:var(--s-true)">${OICON[SHAPES.indexOf(o.shape)]}</span><span class="on">${o.name}</span>
+      <select aria-label="${o.name} shape">${SHAPES.map(sh=>`<option value="${sh}" ${sh===o.shape?'selected':''}>${OICON[SHAPES.indexOf(sh)]} ${sh}</option>`).join('')}</select>
+      <input type="range" min="0.2" max="5" step="0.1" value="${o.mass}" aria-label="${o.name} mass" title="mass">
+      <input type="range" min="0.03" max="0.1" step="0.005" value="${o.size}" aria-label="${o.name} size" title="size">
       <output style="font:500 12px 'IBM Plex Mono',monospace;text-align:right">${o.mass.toFixed(1)} kg</output>`;
-    const inp=row.querySelector("input"), out=row.querySelector("output");
-    inp.oninput=e=>{ o.mass=+e.target.value; out.textContent=o.mass.toFixed(1)+" kg";
+    const sel=row.querySelector("select"), [im,isz]=row.querySelectorAll("input"), out=row.querySelector("output");
+    sel.onchange=e=>{ o.shape=e.target.value; refreshObjUI(); noteEvent(`operator reshaped the ${o.name} → ${o.shape}`); };
+    im.oninput=e=>{ o.mass=+e.target.value; out.textContent=o.mass.toFixed(1)+" kg";
       if(ex.grasped===o.id) arm.payload=o.mass;
       clearTimeout(slideTimer); slideTimer=setTimeout(()=>noteEvent(`operator set ${o.name} mass`),400); };
+    isz.oninput=e=>{ o.size=+e.target.value; };
     el.appendChild(row);
   });
 }
@@ -872,6 +1046,16 @@ function drawScene(){
     cx.fillText(ZICON[z.type]+" "+z.type+(z.type==='slip'?'':' '+z.s.toFixed(1)),SX(z.x),SZ(z.type==='slip'?0.06:1.38));
     cx.textAlign="left";
   }
+  // obstacles
+  for(const ob of obstacles){
+    const ox=SX(ob.x), ow=SX(ob.x+ob.w)-ox, oz=SZ(ob.z+ob.h), oh=SZ(ob.z)-oz;
+    cx.fillStyle=p2; cx.strokeStyle=muted; cx.lineWidth=2.5;
+    cx.fillRect(ox,oz,ow,oh); cx.strokeRect(ox,oz,ow,oh);
+    cx.save(); cx.beginPath(); cx.rect(ox,oz,ow,oh); cx.clip();
+    cx.strokeStyle=css("--grid"); cx.lineWidth=1.5;
+    for(let hx=ox-oh; hx<ox+ow; hx+=14){ cx.beginPath(); cx.moveTo(hx,oz+oh); cx.lineTo(hx+oh,oz); cx.stroke(); }
+    cx.restore();
+  }
   cx.strokeStyle=line; cx.lineWidth=3;
   cx.beginPath(); cx.moveTo(0,SZ(0)); cx.lineTo(cv.width,SZ(0)); cx.stroke();
   // gravity arrow
@@ -935,11 +1119,87 @@ function drawScene(){
   // HUD
   cx.fillStyle=ink; cx.font="600 24px 'Chakra Petch',monospace";
   cx.fillText(ex.mode==='CAL'?"SELF-CALIBRATION · learning body":
-    (ex.phase+" · "+objs[ex.obj].name+(ex.grasped>=0?" (held)":"")),16,36);
+    (ex.phase==='WEIGH'?"WEIGHING · "+objs[ex.obj].name:
+     ex.phase+" · "+objs[ex.obj].name+(ex.grasped>=0?" (held)":"")),16,36);
   cx.fillStyle=muted; cx.font="500 17px 'IBM Plex Mono',monospace";
   cx.fillText("l̂ ["+cal.th.map(v=>v.toFixed(2)).join(" ")+"]  τ ["
     +ex.lastTau.map(v=>v.toFixed(0)).join(" ")+"] Nm  innov "+ja.resEma.toFixed(2),16,64);
 }
+
+// ---------------- direct manipulation: drag things in the arena ----------------
+function evtWorld(e){
+  const bb=cv.getBoundingClientRect();
+  return [view.x0+(e.clientX-bb.left)/bb.width*(view.x1-view.x0),
+          view.z0+(1-(e.clientY-bb.top)/bb.height)*(view.z1-view.z0)];
+}
+let drag=null;
+cv.style.cursor="grab";
+cv.addEventListener("pointerdown",e=>{
+  const [wx,wz]=evtWorld(e);
+  for(const o of objs)
+    if(o.state!=='held'&&Math.hypot(o.p[0]-wx,o.p[1]-wz)<Math.max(o.size*1.8,0.08)){
+      drag={t:'obj',o,label:`operator moved the ${o.name}`}; o.state='drag'; break; }
+  if(!drag) for(const ob of obstacles)
+    if(wx>ob.x&&wx<ob.x+ob.w&&wz>ob.z&&wz<ob.z+ob.h){
+      drag={t:'obst',ob,dx:wx-ob.x,dz:wz-ob.z,label:'operator moved an obstacle'}; break; }
+  if(!drag&&Math.abs(wx-platform.x)<platform.w/2+0.03&&wz<platform.h+0.08)
+    drag={t:'plat',label:'operator moved the delivery platform'};
+  if(!drag) for(const z of zones)
+    if(Math.abs(wx-z.x)<z.w/2){ drag={t:'zone',z,label:'operator moved a zone'}; break; }
+  if(drag){ cv.setPointerCapture(e.pointerId); cv.style.cursor="grabbing"; }
+});
+cv.addEventListener("pointermove",e=>{
+  if(!drag) return;
+  const [wx,wz]=evtWorld(e);
+  if(drag.t==='obj'){ drag.o.p=[Math.max(-1.15,Math.min(1.15,wx)),Math.max(drag.o.size/2,Math.min(1.3,wz))]; drag.o.v=[0,0]; }
+  else if(drag.t==='obst'){ drag.ob.x=Math.max(-1.1,Math.min(0.95,wx-drag.dx)); drag.ob.z=Math.max(0,Math.min(0.8,wz-drag.dz)); }
+  else if(drag.t==='plat'){ platform.x=Math.max(-1,Math.min(1,wx)); }
+  else if(drag.t==='zone'){ drag.z.x=Math.max(-1,Math.min(1,wx)); }
+});
+cv.addEventListener("pointerup",e=>{
+  if(!drag) return;
+  if(drag.t==='obj'){ drag.o.state='free'; drag.o.delivered=false; }
+  if(drag.t==='obst') refreshObstUI();
+  if(drag.t==='zone') refreshZoneUI();
+  noteEvent(drag.label);
+  drag=null; cv.style.cursor="grab";
+});
+
+// ---------------- customizable dashboard ----------------
+const PANELS=[
+  ["p_proof","metrics"],["p_console","control console"],["p_ch1","innovation chart"],
+  ["p_ch2","identification chart"],["p_ch3","distance chart"],["p_log","event log"],["p_notes","notes"],
+];
+const PRESETS={
+  full:[],
+  operator:["p_notes","p_ch3"],
+  minimal:["p_console","p_ch1","p_ch2","p_ch3","p_log","p_notes"],
+};
+let dash={};
+try{ dash=JSON.parse(localStorage.getItem("usk_dash")||"{}"); }catch(_){ dash={}; }
+function applyDash(){
+  for(const [id] of PANELS){
+    const on=dash[id]!==false;
+    $(id).classList.toggle("dash-hidden",!on);
+    const cb=document.querySelector(`#cbholder input[data-p="${id}"]`);
+    if(cb) cb.checked=on;
+  }
+  try{ localStorage.setItem("usk_dash",JSON.stringify(dash)); }catch(_){}
+}
+$("cbholder").innerHTML=PANELS.map(([id,name])=>
+  `<label class="cb"><input type="checkbox" data-p="${id}" checked>${name}</label>`).join("");
+document.querySelectorAll("#cbholder input").forEach(cb=>{
+  cb.onchange=()=>{ dash[cb.dataset.p]=cb.checked; applyDash(); };
+});
+document.querySelectorAll("#custombar [data-preset]").forEach(b=>{
+  b.onclick=()=>{ dash={}; for(const id of PRESETS[b.dataset.preset]) dash[id]=false; applyDash(); };
+});
+$("custom").onclick=e=>{
+  const open=!$("custombar").classList.contains("show");
+  $("custombar").classList.toggle("show",open);
+  e.target.setAttribute("aria-pressed",open);
+};
+applyDash();
 
 // ---------------- main loop (wall-clock interval; rAF renders only) ----------------
 let lastWall=performance.now(), accum=0;
@@ -968,6 +1228,7 @@ function frame(){
 scatterObjects();
 refreshObjUI();
 refreshZoneUI();
+refreshObstUI();
 log("lab started — the arm will learn its own body before working","ok");
 requestAnimationFrame(frame);
 })();

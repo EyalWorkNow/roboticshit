@@ -179,7 +179,11 @@ struct ArmAdaptive {
     for (int k = 0; k < 3; ++k) phi[9 + k] = -qd[k];
   }
   void observe(const double qdd_meas[3], const double tau[3], const double phi_ang[3],
-               const double qd[3], bool saturated = false) {
+               const double qd[3], bool saturated = false, bool exogenous = false) {
+    // a KNOWN exogenous force (contact with a declared obstacle) explains the
+    // innovation — it is a fact, not an anomaly: no learning, no envelope debit
+    // (the ledger philosophy applied to the identifier)
+    if (exogenous) return;
     double phi[P];
     regress(tau, phi_ang, qd, phi);
     if (cool > 0) --cool;
