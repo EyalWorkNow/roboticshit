@@ -1,0 +1,20 @@
+cmake_minimum_required(VERSION 3.20)
+project(usk LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# CUDA is optional: headers are USK_HD-annotated; device builds happen on Linux rigs only.
+option(USK_CUDA "Build CUDA device code" OFF)
+if(USK_CUDA)
+  enable_language(CUDA)
+  set(CMAKE_CUDA_STANDARD 20)
+endif()
+
+enable_testing()
+
+foreach(t test_philox test_se3)
+  add_executable(${t} tests/${t}.cpp)
+  target_include_directories(${t} PRIVATE include)
+  add_test(NAME ${t} COMMAND ${t})
+endforeach()
