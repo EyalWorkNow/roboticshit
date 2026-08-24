@@ -7,6 +7,8 @@
     --s-est:#1E9C90; --s-true:#C08427; --halt:#D9534B; --ok:#4C9E63;
     --est-dim:rgba(30,156,144,.16); --halt-dim:rgba(217,83,75,.14); --ok-dim:rgba(76,158,99,.15);
     --band:rgba(30,156,144,.08); --grid:rgba(140,160,179,.14); --focus:#6BB8AE;
+    --z-well:rgba(122,143,212,.16); --z-wind:rgba(30,156,144,.10);
+    --z-visc:rgba(192,132,39,.12); --z-slip:rgba(217,83,75,.12);
   }
   @media (prefers-color-scheme: light){
     :root:not([data-theme="dark"]){
@@ -15,6 +17,8 @@
       --s-est:#009E7F; --s-true:#A96D0E; --halt:#C0392B; --ok:#2E7D46;
       --est-dim:rgba(0,158,127,.12); --halt-dim:rgba(192,57,43,.10); --ok-dim:rgba(46,125,70,.12);
       --band:rgba(0,158,127,.07); --grid:rgba(84,103,119,.16); --focus:#00806A;
+      --z-well:rgba(84,110,190,.14); --z-wind:rgba(0,158,127,.10);
+      --z-visc:rgba(169,109,14,.12); --z-slip:rgba(192,57,43,.10);
     }
   }
   :root[data-theme="light"]{
@@ -23,48 +27,58 @@
     --s-est:#009E7F; --s-true:#A96D0E; --halt:#C0392B; --ok:#2E7D46;
     --est-dim:rgba(0,158,127,.12); --halt-dim:rgba(192,57,43,.10); --ok-dim:rgba(46,125,70,.12);
     --band:rgba(0,158,127,.07); --grid:rgba(84,103,119,.16); --focus:#00806A;
+    --z-well:rgba(84,110,190,.14); --z-wind:rgba(0,158,127,.10);
+    --z-visc:rgba(169,109,14,.12); --z-slip:rgba(192,57,43,.10);
   }
   *{box-sizing:border-box; margin:0}
   body{background:var(--bg); color:var(--ink); font:15px/1.55 "IBM Plex Sans",system-ui,sans-serif;
-       padding:22px 26px 48px; max-width:1240px; margin:0 auto}
+       padding:22px 26px 48px; max-width:1280px; margin:0 auto}
   h1{font:600 25px/1.2 "Chakra Petch",monospace; letter-spacing:.5px}
   h1 .k{color:var(--s-est)}
-  .sub{color:var(--muted); max-width:70ch; margin-top:6px; font-size:14px}
+  .sub{color:var(--muted); max-width:72ch; margin-top:6px; font-size:14px}
   header{border-bottom:1px solid var(--line); padding-bottom:14px; margin-bottom:16px;
          display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; align-items:flex-end}
   .livechip{font:600 12px "Chakra Petch",monospace; letter-spacing:1px; padding:7px 14px;
          border-radius:99px; border:1px solid var(--ok); color:var(--ok); background:var(--ok-dim)}
   .livechip.halted{border-color:var(--halt); color:var(--halt); background:var(--halt-dim)}
-  .proof{display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:14px}
+  .livechip.cal{border-color:var(--s-true); color:var(--s-true); background:transparent}
+  .proof{display:grid; grid-template-columns:repeat(auto-fit,minmax(128px,1fr)); gap:10px; margin-bottom:14px}
   .tile{background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 14px}
   .tile .lab{font:500 10px "IBM Plex Mono",monospace; letter-spacing:1.1px; text-transform:uppercase; color:var(--faint)}
   .tile .val{font:600 22px/1.3 "Chakra Petch",monospace; font-variant-numeric:tabular-nums; margin-top:2px}
   .tile .un{font:500 12px "IBM Plex Mono",monospace; color:var(--muted)}
-  .stage{display:grid; grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr); gap:14px}
-  @media (max-width:900px){.stage{grid-template-columns:1fr}}
+  .stage{display:grid; grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr); gap:14px}
+  @media (max-width:940px){.stage{grid-template-columns:1fr}}
   .panel{background:var(--panel); border:1px solid var(--line); border-radius:8px}
   .scenewrap{position:relative; overflow:hidden}
   canvas{display:block; width:100%; height:auto}
-  .verdictbox{position:absolute; inset:0; display:none; place-items:center; background:var(--halt-dim); text-align:center}
+  .verdictbox{position:absolute; inset:0; display:none; place-items:center; background:var(--halt-dim); text-align:center; z-index:4}
   .verdictbox.show{display:grid}
   .verdictbox .big{font:600 30px "Chakra Petch",monospace; color:var(--halt)}
-  .verdictbox .why{font:500 13px "IBM Plex Mono",monospace; color:var(--ink); max-width:52ch; margin:10px auto 14px}
-  .console{padding:14px 16px; display:flex; flex-direction:column; gap:10px}
-  .console h2{font:600 13px "Chakra Petch",monospace; letter-spacing:1px; text-transform:uppercase; color:var(--s-est)}
-  .slider{display:grid; grid-template-columns:112px 1fr 62px; gap:8px; align-items:center}
+  .verdictbox .why{font:500 13px "IBM Plex Mono",monospace; color:var(--ink); max-width:54ch; margin:10px auto 14px}
+  .console{padding:14px 16px; display:flex; flex-direction:column; gap:9px; max-height:760px; overflow-y:auto}
+  .console h2{font:600 12.5px "Chakra Petch",monospace; letter-spacing:1px; text-transform:uppercase; color:var(--s-est); margin-top:4px}
+  .slider{display:grid; grid-template-columns:104px 1fr 64px; gap:8px; align-items:center}
   .slider label{font:500 12px "IBM Plex Mono",monospace; color:var(--muted)}
   .slider output{font:500 12px "IBM Plex Mono",monospace; text-align:right; font-variant-numeric:tabular-nums}
-  input[type=range]{accent-color:var(--s-est); height:22px; min-width:0}
-  input[type=range]:focus-visible,button:focus-visible{outline:2px solid var(--focus); outline-offset:2px}
-  .btnrow{display:flex; flex-wrap:wrap; gap:8px; margin-top:2px}
-  .fbtn{font:600 12px "Chakra Petch",monospace; letter-spacing:.4px; padding:8px 12px; border-radius:6px;
+  input[type=range]{accent-color:var(--s-est); height:20px; min-width:0}
+  input[type=range]:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(--focus); outline-offset:2px}
+  .btnrow{display:flex; flex-wrap:wrap; gap:7px}
+  .fbtn{font:600 12px "Chakra Petch",monospace; letter-spacing:.4px; padding:7px 11px; border-radius:6px;
         background:var(--panel2); color:var(--ink); border:1px solid var(--line); cursor:pointer}
   .fbtn:hover{border-color:var(--s-est)}
-  .fbtn.danger{color:var(--halt)}
-  .fbtn.danger:hover{border-color:var(--halt)}
+  .fbtn.danger{color:var(--halt)} .fbtn.danger:hover{border-color:var(--halt)}
   .fbtn.primary{color:var(--s-est); border-color:var(--s-est)}
   .fbtn[aria-pressed="true"]{background:var(--est-dim); color:var(--s-est); border-color:var(--s-est)}
-  .chaosnote{font:500 11.5px "IBM Plex Mono",monospace; color:var(--faint)}
+  select{font:500 12px "IBM Plex Mono",monospace; background:var(--panel2); color:var(--ink);
+         border:1px solid var(--line); border-radius:6px; padding:6px 8px}
+  .zone-row{display:grid; grid-template-columns:20px 58px 1fr 1fr 1fr 22px; gap:6px; align-items:center;
+            background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:6px 8px}
+  .zone-row .zl{font:500 11px "IBM Plex Mono",monospace; color:var(--muted)}
+  .zone-x{background:none; border:none; color:var(--halt); cursor:pointer; font-size:14px; padding:0}
+  .obj-row{display:grid; grid-template-columns:26px 44px 1fr 56px; gap:8px; align-items:center}
+  .obj-row .on{font:500 12px "IBM Plex Mono",monospace; color:var(--muted)}
+  .chaosnote{font:500 11px "IBM Plex Mono",monospace; color:var(--faint)}
   .charts{display:grid; gap:14px; margin-top:14px}
   .chart{padding:13px 16px 10px}
   .chead{display:flex; justify-content:space-between; align-items:baseline; gap:12px; flex-wrap:wrap; margin-bottom:6px}
@@ -77,7 +91,7 @@
       opacity:0; transform:translate(-50%,-115%); font-variant-numeric:tabular-nums; z-index:3}
   .logpanel{margin-top:14px; padding:13px 16px}
   .logpanel h2{font:600 13.5px "Chakra Petch",monospace; letter-spacing:.4px; margin-bottom:8px}
-  #log{list-style:none; max-height:180px; overflow-y:auto; display:flex; flex-direction:column-reverse;
+  #log{list-style:none; max-height:170px; overflow-y:auto; display:flex; flex-direction:column-reverse;
        gap:3px; font:500 12px "IBM Plex Mono",monospace}
   #log li{color:var(--muted)} #log li b{color:var(--ink); font-weight:500}
   #log li.ev b{color:var(--s-true)} #log li.ok b{color:var(--ok)} #log li.bad b{color:var(--halt)}
@@ -91,27 +105,28 @@
 
 <header>
   <div>
-    <h1><span class="k">USK</span> · Physics Gauntlet — Live Lab</h1>
-    <p class="sub">The simulation runs in this page, in real time. The robot's task came from a single
-    demonstration; its controller sees only forces and noisy motion — never these sliders. Change the
-    physics under it, or let CHAOS mode do it randomly, and watch it re-identify the world in
-    fractions of a second — or halt honestly when you push it past its declared envelope.</p>
+    <h1><span class="k">USK</span> · Physics Gauntlet — Articulated Arm Lab</h1>
+    <p class="sub">A 3-joint torque-driven arm with exact coupled dynamics, simulated live in this page.
+    It first <b>learns its own body</b> (link lengths from babbling), then works forever: picking
+    different objects to a randomized platform while you rewrite the physics — gravity, motors,
+    friction, payloads, and <b>zones you drop into the arena</b>. The controller never sees your
+    controls; it re-identifies everything from torque and motion alone.</p>
   </div>
-  <div class="livechip" id="chip">● LIVE · ADAPTING</div>
+  <div class="livechip cal" id="chip">◌ SELF-CALIBRATING</div>
 </header>
 
 <div class="proof">
-  <div class="tile"><div class="lab">cycles completed</div><div class="val" id="m_cyc">0</div></div>
-  <div class="tile"><div class="lab">physics events absorbed</div><div class="val" id="m_ev">0</div></div>
-  <div class="tile"><div class="lab">mean re-adapt time</div><div class="val" id="m_rt">—<span class="un"> ms</span></div></div>
-  <div class="tile"><div class="lab">model error now</div><div class="val" id="m_err">—<span class="un"> %</span></div></div>
+  <div class="tile"><div class="lab">deliveries</div><div class="val" id="m_cyc">0</div></div>
+  <div class="tile"><div class="lab">events absorbed</div><div class="val" id="m_ev">0</div></div>
+  <div class="tile"><div class="lab">mean re-adapt</div><div class="val" id="m_rt">—<span class="un"> ms</span></div></div>
+  <div class="tile"><div class="lab">model innovation</div><div class="val" id="m_err">—<span class="un"> m/s²</span></div></div>
   <div class="tile"><div class="lab">honest halts</div><div class="val" id="m_halt">0</div></div>
   <div class="tile"><div class="lab">sim time</div><div class="val" id="m_t">0<span class="un"> s</span></div></div>
 </div>
 
 <div class="stage">
   <div class="panel scenewrap">
-    <canvas id="scene" width="1320" height="800" aria-label="live side view of the manipulation scene"></canvas>
+    <canvas id="scene" width="1400" height="900" aria-label="side view of the articulated arm arena"></canvas>
     <div class="verdictbox" id="vbox">
       <div>
         <div class="big">⛔ SAFE HALT</div>
@@ -123,51 +138,62 @@
   </div>
 
   <div class="panel console">
-    <h2>Physics console — full control</h2>
-    <div class="slider"><label for="s_pay">payload mass</label><input type="range" id="s_pay" min="0.2" max="5" step="0.1" value="1.5"><output id="o_pay">1.5 kg</output></div>
-    <div class="slider"><label for="s_gmag">gravity</label><input type="range" id="s_gmag" min="1" max="15" step="0.1" value="9.81"><output id="o_gmag">9.8 m/s²</output></div>
-    <div class="slider"><label for="s_gtilt">gravity tilt</label><input type="range" id="s_gtilt" min="-30" max="30" step="1" value="0"><output id="o_gtilt">0°</output></div>
-    <div class="slider"><label for="s_gain">actuator gain</label><input type="range" id="s_gain" min="0.02" max="2" step="0.01" value="1"><output id="o_gain">1.00</output></div>
-    <div class="slider"><label for="s_drag">drag</label><input type="range" id="s_drag" min="0" max="3" step="0.05" value="0.5"><output id="o_drag">0.50</output></div>
-    <div class="slider"><label for="s_wx">wind x</label><input type="range" id="s_wx" min="-4" max="4" step="0.1" value="0"><output id="o_wx">0.0 m/s²</output></div>
-    <div class="slider"><label for="s_wz">wind z</label><input type="range" id="s_wz" min="-4" max="4" step="0.1" value="0"><output id="o_wz">0.0 m/s²</output></div>
-    <div class="slider"><label for="s_noise">sensor noise</label><input type="range" id="s_noise" min="0" max="0.01" step="0.0005" value="0.002"><output id="o_noise">2.0 mm/s</output></div>
+    <h2>Arena physics</h2>
+    <div class="slider"><label for="s_gmag">gravity</label><input type="range" id="s_gmag" min="1" max="16" step="0.1" value="9.81"><output id="o_gmag">9.8 m/s²</output></div>
+    <div class="slider"><label for="s_gtilt">gravity tilt</label><input type="range" id="s_gtilt" min="-25" max="25" step="1" value="0"><output id="o_gtilt">0°</output></div>
+    <div class="slider"><label for="s_gain">motor gain</label><input type="range" id="s_gain" min="0.05" max="1.5" step="0.01" value="1"><output id="o_gain">1.00</output></div>
+    <div class="slider"><label for="s_fric">joint friction</label><input type="range" id="s_fric" min="0.1" max="3" step="0.05" value="0.8"><output id="o_fric">0.80</output></div>
+    <div class="slider"><label for="s_noise">sensor noise</label><input type="range" id="s_noise" min="0" max="0.03" step="0.001" value="0.004"><output id="o_noise">4 mrad/s</output></div>
     <div class="btnrow">
-      <button class="fbtn" id="f_mass">FAULT: mass ×2</button>
-      <button class="fbtn" id="f_flip">FAULT: wind burst</button>
-      <button class="fbtn danger" id="f_motor">FAULT: motor 5%</button>
+      <button class="fbtn" id="f_mass">FAULT: payload ×2</button>
+      <button class="fbtn danger" id="f_motor">FAULT: motor 8%</button>
+      <button class="fbtn" id="f_recal">RECALIBRATE BODY</button>
     </div>
-    <h2 style="margin-top:6px">Chaos mode — randomized proof</h2>
+
+    <h2>Zones — drop physics into the arena</h2>
+    <div class="btnrow">
+      <select id="ztype" aria-label="zone type">
+        <option value="well">⬇ gravity well</option>
+        <option value="wind">➡ wind / pressure</option>
+        <option value="visc">≋ viscous fluid</option>
+        <option value="slip">⌁ slippery floor</option>
+      </select>
+      <button class="fbtn" id="zadd">ADD ZONE</button>
+    </div>
+    <div id="zonelist" style="display:flex;flex-direction:column;gap:6px"></div>
+
+    <h2>Objects — the arm delivers each in turn</h2>
+    <div id="objlist" style="display:flex;flex-direction:column;gap:6px"></div>
+
+    <h2>Chaos — randomized proof</h2>
     <div class="btnrow">
       <button class="fbtn" id="chaos" aria-pressed="false">CHAOS: OFF</button>
-      <button class="fbtn" id="chaosfail" aria-pressed="false">+ random failures</button>
+      <button class="fbtn" id="chaosfail" aria-pressed="false">+ failures</button>
       <button class="fbtn" id="spd" aria-pressed="false">SPEED 1×</button>
     </div>
-    <div class="chaosnote">CHAOS jumps a random physical parameter every 2–4 s. The controller is
-    never told what changed — it must detect it from the innovation and re-identify.</div>
+    <div class="chaosnote">CHAOS randomizes a parameter, an object, or a ZONE every 2.5–4.5 s.
+    The controller is never told — it must detect the change from the innovation alone.</div>
   </div>
 </div>
 
 <div class="charts">
   <div class="panel chart">
     <div class="chead">
-      <div class="ctitle">Plant identification — α = gain/mass (shaded: declared envelope)</div>
-      <div class="legend"><span><span class="sw" style="background:var(--s-est)"></span>α estimate</span>
-      <span><span class="sw" style="background:var(--s-true)"></span>α true (hidden)</span></div>
+      <div class="ctitle">Supervisor innovation (model consistency) — spikes are physics changes being detected</div>
     </div>
-    <div class="cwrap"><canvas id="ch_a" width="1180" height="170"></canvas><div class="tip" id="tip_a"></div></div>
+    <div class="cwrap"><canvas id="ch_res" width="1220" height="150"></canvas><div class="tip" id="tip_res"></div></div>
   </div>
   <div class="panel chart">
     <div class="chead">
-      <div class="ctitle">Disturbance identification — ĝ vs true gravity+wind (z and x)</div>
-      <div class="legend"><span><span class="sw" style="background:var(--s-est)"></span>estimate</span>
+      <div class="ctitle">Identification — wrist responsiveness α₃ (payload-sensitive)</div>
+      <div class="legend"><span><span class="sw" style="background:var(--s-est)"></span>estimate Â₃₃</span>
       <span><span class="sw" style="background:var(--s-true)"></span>true (hidden)</span></div>
     </div>
-    <div class="cwrap"><canvas id="ch_g" width="1180" height="170"></canvas><div class="tip" id="tip_g"></div></div>
+    <div class="cwrap"><canvas id="ch_a" width="1220" height="170"></canvas><div class="tip" id="tip_a"></div></div>
   </div>
   <div class="panel chart">
-    <div class="chead"><div class="ctitle">Velocity tracking error</div></div>
-    <div class="cwrap"><canvas id="ch_v" width="1180" height="150"></canvas><div class="tip" id="tip_v"></div></div>
+    <div class="chead"><div class="ctitle">End-effector distance to target</div></div>
+    <div class="cwrap"><canvas id="ch_d" width="1220" height="150"></canvas><div class="tip" id="tip_d"></div></div>
   </div>
 </div>
 
@@ -177,265 +203,513 @@
 </div>
 
 <div class="notes">
-  <div class="note"><h3>Why this is a real test</h3>
-    <p>The controller has <b>no access to the sliders</b>. It commands forces and observes noisy
-    velocity — nothing else. Every value it "knows" (α, gravity, wind, drag) is re-identified live by
-    recursive least squares with an innovation-gated covariance reset; the amber "true" curves are
-    hidden ground truth shown only to you. The task itself was compiled from <b>one demonstration</b>
-    — object poses are re-randomized every cycle, so nothing is memorized.</p></div>
-  <div class="note"><h3>The mechanism</h3>
-    <p>Model: a = αF + g − βv. A physics change makes predictions wrong → the innovation spikes past
-    its noise-scaled gate → covariance resets → RLS re-converges in fractions of a second. Constant
-    disturbances (wind) are <b>absorbed into ĝ</b> — the controller never needs to know wind exists.
-    A persistent-excitation dither keeps the plant identifiable and fades near targets.</p></div>
+  <div class="note"><h3>Train first, then work</h3>
+    <p>On start (and on RECALIBRATE) the arm <b>babbles</b>: small joint wiggles while two identifiers
+    watch — one recovers the <b>link lengths</b> (end-effector position is linear in them), the other
+    pre-trains the dynamic model qdd = A·τ + g(φ) − β·q̇. Only then does task work begin. Nothing about
+    the body or the physics is hard-coded into the controller.</p></div>
+  <div class="note"><h3>A real arm, really coupled</h3>
+    <p>The plant is a 3R chain integrated with <b>exact recursive Newton-Euler dynamics</b> — full
+    inertial coupling between joints, gravity sampled per link (so a zone affects only the links
+    inside it), payload mass entering the wrist. Per-joint decoupled models provably fail here; the
+    identifier is MIMO and runs as a <b>supervisor</b>: consistency metric, covariance resets, gravity
+    feedforward, and out-of-envelope detection.</p></div>
   <div class="note"><h3>Honest limits</h3>
-    <p>Push actuator gain below the declared envelope (α &lt; 0.05) and the system <b>halts and says
-    why</b> instead of extrapolating — the mean re-adapt metric only counts changes inside the
-    envelope. This page ports the C++ reference law (repo: <b>l7_adaptive.h</b>) to a yaw-simplified
-    scene; the bit-exact reference runs live in the test suite.</p></div>
+    <p>The declared envelope for the fixed control structure is motor gain ∈ <b>[0.65, 1.5]</b> and the
+    dexterous workspace. Inside it, physics changes are absorbed in fractions of a second. Outside it —
+    kill a motor — the innovation becomes unrecoverable, the system <b>halts and says why</b>, and
+    resume stays locked until you bring the plant back inside. C++ reference: <b>arm.h</b>,
+    <b>test_arm_adaptive.cpp</b> (11/11 suites green).</p></div>
 </div>
 
-<footer>USK · in-page dynamics at 200 Hz, same adaptive law as the C++ reference · github.com/EyalWorkNow/roboticshit</footer>
+<footer>USK · in-page 500 Hz coupled dynamics, same law as the C++ reference · github.com/EyalWorkNow/roboticshit</footer>
 
 <script>
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const DT = 0.005;
+const DT = 0.002, TAU_MAX = 80;
 
-// ---------- minimal pose math (yaw-only rigid poses) ----------
-const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
-const sc=(a,s)=>[a[0]*s,a[1]*s,a[2]*s], nrm=a=>Math.hypot(a[0],a[1],a[2]);
-const rot=(t,v)=>[Math.cos(t)*v[0]-Math.sin(t)*v[1], Math.sin(t)*v[0]+Math.cos(t)*v[1], v[2]];
-const comp=(A,B)=>({p:add(A.p,rot(A.th,B.p)), th:A.th+B.th});
-const wrap=t=>{while(t>Math.PI)t-=2*Math.PI; while(t<-Math.PI)t+=2*Math.PI; return t;};
-
-// deterministic RNG (mulberry32) — reproducible chaos
-let seed = 0x9E3779B9;
+// deterministic RNG
+let seed = 0x1234ABCD;
 function rnd(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
   t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
 const rng=(a,b)=>a+(b-a)*rnd();
-let g1=null; function gauss(){ if(g1!==null){const v=g1; g1=null; return v;}
-  const u=Math.max(rnd(),1e-12), v=rnd(), r=Math.sqrt(-2*Math.log(u));
-  g1=r*Math.sin(2*Math.PI*v); return r*Math.cos(2*Math.PI*v); }
+function gauss(){ const u=Math.max(rnd(),1e-12), v=rnd();
+  return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185307*v); }
 
-// ---------- world (ground truth — the controller NEVER reads this) ----------
-const HOME={p:[0.1,-0.1,0.5],th:0}, GRASP={p:[0,0,0.06],th:0.2}, PLACE={p:[0.05,0,0.16],th:0.2};
-const W = {
-  ee:{p:[...HOME.p],th:0}, vel:[0,0,0],
-  obj:[{p:[-0.4,-0.3,0.2],th:-0.8},{p:[0.6,-0.5,0.05],th:1.1}],
-  grasped:-1, graspRel:null,
-  mass:2.0, payload:1.5, gmag:9.81, gtilt:0, gain:1.0, drag:0.5, wind:[0,0,0], noise:0.002,
+// ---------------- arm plant (port of usk/arm.h, exact planar RNE) ----------------
+const arm = {
+  L:[0.42,0.36,0.25], m:[3.0,2.2,1.2], q:[1.9,-1.2,-0.5], qd:[0,0,0],
+  gain:1.0, fric:0.8, payload:0, base:[0,0.14],
 };
-const gvec=()=>[W.gmag*Math.sin(W.gtilt),0,-W.gmag*Math.cos(W.gtilt)];
-const totalMass=()=>W.mass+(W.grasped===0?W.payload:0);
-const alphaTrue=()=>W.gain/totalMass();
-const gEffTrue=()=>add(gvec(),W.wind);
-function stepWorld(F,om,dt){
-  const m=totalMass();
-  const a=add(add(sc(F,W.gain/m),gEffTrue()),sc(W.vel,-W.drag/m));
-  W.vel=add(W.vel,sc(a,dt));
-  W.ee.p=add(W.ee.p,sc(W.vel,dt));
-  W.ee.th=wrap(W.ee.th+om*dt);
-  if(W.grasped>=0){ const o=comp(W.ee,W.graspRel); W.obj[W.grasped]=o; }
+function fk(q){
+  const p=[[...arm.base]], phi=[]; let a=0;
+  for(let i=0;i<3;++i){ a+=q[i]; phi.push(a);
+    p.push([p[i][0]+arm.L[i]*Math.cos(a), p[i][1]+arm.L[i]*Math.sin(a)]); }
+  return {p, phi};
 }
-const vMeas=()=>add(W.vel,sc([gauss(),gauss(),gauss()],W.noise));
-
-// ---------- adaptive controller (port of usk::AdaptiveCtl) ----------
-const ctl = {
-  th:[0.8,0,0,0,0], P:new Float64Array(25),
-  aMin:0.05, aMax:5.0, pinned:0, resEma:0.2, cool:0,
-  init(p0=50){ this.P.fill(0); for(let i=0;i<5;++i) this.P[i*5+i]=p0; },
-  rls(y,phi,lam=0.995){
-    const P=this.P, Pp=[0,0,0,0,0]; let den=lam;
-    for(let i=0;i<5;++i){ for(let j=0;j<5;++j) Pp[i]+=P[i*5+j]*phi[j]; den+=phi[i]*Pp[i]; }
-    let err=y; for(let i=0;i<5;++i) err-=this.th[i]*phi[i];
-    for(let i=0;i<5;++i) this.th[i]+=Pp[i]/den*err;
-    for(let i=0;i<5;++i) for(let j=0;j<5;++j) P[i*5+j]=(P[i*5+j]-Pp[i]*Pp[j]/den)/lam;
-  },
-  observe(a,F,v){
-    if(this.cool>0)--this.cool;
-    for(let i=0;i<3;++i){
-      const phi=[F[i], i===0?1:0, i===1?1:0, i===2?1:0, -v[i]];
-      let pred=0; for(let j=0;j<5;++j) pred+=this.th[j]*phi[j];
-      const err=Math.abs(a[i]-pred);
-      if(err>Math.max(0.3,8*this.resEma) && this.cool===0){ this.init(); this.cool=25; }
-      this.resEma=0.995*this.resEma+0.005*err;
-      this.rls(a[i],phi);
+function rne(q,qd,qdd,fld){
+  const {p,phi}=fk(q);
+  let w=0, al=0, v=[0,0], a=[0,0];
+  const ac=[],c=[]; let aee=[0,0];
+  for(let i=0;i<3;++i){
+    w+=qd[i]; al+=qdd[i];
+    const u=[Math.cos(phi[i]),Math.sin(phi[i])], n=[-u[1],u[0]], r=0.5*arm.L[i];
+    c.push([p[i][0]+u[0]*r, p[i][1]+u[1]*r]);
+    ac.push([a[0]+n[0]*al*r-u[0]*w*w*r, a[1]+n[1]*al*r-u[1]*w*w*r]);
+    a=[a[0]+n[0]*al*arm.L[i]-u[0]*w*w*arm.L[i], a[1]+n[1]*al*arm.L[i]-u[1]*w*w*arm.L[i]];
+    v=[v[0]+n[0]*w*arm.L[i], v[1]+n[1]*w*arm.L[i]];
+    if(i===2) aee=[...a];
+  }
+  const F=[],Nm=[]; let asum=0;
+  for(let i=0;i<3;++i){
+    asum+=qdd[i];
+    const I=arm.m[i]*arm.L[i]*arm.L[i]/12, g=fld(c[i]);
+    F.push([arm.m[i]*(ac[i][0]-g[0]), arm.m[i]*(ac[i][1]-g[1])]);
+    Nm.push(I*asum);
+  }
+  let Fp=[0,0];
+  if(arm.payload>0){ const g=fld(p[3]); Fp=[arm.payload*(aee[0]-g[0]), arm.payload*(aee[1]-g[1])]; }
+  const tau=[0,0,0];
+  for(let j=0;j<3;++j){
+    let t=0;
+    for(let i=j;i<3;++i)
+      t+=(c[i][0]-p[j][0])*F[i][1]-(c[i][1]-p[j][1])*F[i][0]+Nm[i];
+    if(arm.payload>0) t+=(p[3][0]-p[j][0])*Fp[1]-(p[3][1]-p[j][1])*Fp[0];
+    tau[j]=t;
+  }
+  return tau;
+}
+function solve3(A,b){
+  const idx=[0,1,2];
+  for(let k=0;k<3;++k){
+    let pv=k;
+    for(let i=k+1;i<3;++i) if(Math.abs(A[idx[i]*3+k])>Math.abs(A[idx[pv]*3+k])) pv=i;
+    [idx[k],idx[pv]]=[idx[pv],idx[k]];
+    for(let i=k+1;i<3;++i){
+      const f=A[idx[i]*3+k]/A[idx[k]*3+k];
+      for(let j=k;j<3;++j) A[idx[i]*3+j]-=f*A[idx[k]*3+j];
+      b[idx[i]]-=f*b[idx[k]];
     }
-    this.pinned=(this.th[0]<this.aMin||this.th[0]>this.aMax)?this.pinned+1:0;
-  },
-  force(u,v){
-    const al=Math.min(this.aMax,Math.max(this.aMin,this.th[0]));
-    return [(u[0]-this.th[1]+this.th[4]*v[0])/al,
-            (u[1]-this.th[2]+this.th[4]*v[1])/al,
-            (u[2]-this.th[3]+this.th[4]*v[2])/al];
-  },
-};
-ctl.init();
-const modelErr=()=>{
-  const at=alphaTrue(), gt=gEffTrue();
-  const ea=Math.abs(ctl.th[0]-at)/at;
-  const eg=Math.hypot(ctl.th[1]-gt[0],ctl.th[2]-gt[1],ctl.th[3]-gt[2])/9.81;
-  return Math.max(ea,eg);
-};
+  }
+  const out=[0,0,0];
+  for(let k=2;k>=0;--k){
+    let s=b[idx[k]];
+    for(let j=k+1;j<3;++j) s-=A[idx[k]*3+j]*out[j];
+    out[k]=s/A[idx[k]*3+k];
+  }
+  return out;
+}
+const ZERO_F=()=>[0,0];
+function armStep(tauCmd,dt){
+  const M=new Float64Array(9), zq=[0,0,0];
+  for(let j=0;j<3;++j){
+    const e=[0,0,0]; e[j]=1;
+    const col=rne(arm.q,zq,e,ZERO_F);
+    for(let i=0;i<3;++i) M[i*3+j]=col[i];
+  }
+  const bias=rne(arm.q,arm.qd,zq,fieldAt);
+  const visc=viscMult();
+  const rhs=[0,1,2].map(i=>arm.gain*tauCmd[i]-bias[i]-arm.fric*visc*arm.qd[i]);
+  const qdd=solve3([...M],rhs);
+  for(let i=0;i<3;++i){ arm.qd[i]+=qdd[i]*dt; arm.q[i]+=arm.qd[i]*dt; }
+  return qdd;
+}
+function alphaTrue3(){
+  const M=new Float64Array(9), zq=[0,0,0];
+  for(let j=0;j<3;++j){
+    const e=[0,0,0]; e[j]=1;
+    const col=rne(arm.q,zq,e,ZERO_F);
+    for(let i=0;i<3;++i) M[i*3+j]=col[i];
+  }
+  const r=solve3([...M],[0,0,1]);
+  return arm.gain*r[2];
+}
+function jac(lens,q){
+  let a=0; const phi=[];
+  for(let i=0;i<3;++i){ a+=q[i]; phi.push(a); }
+  const J=new Float64Array(6);
+  for(let j=0;j<3;++j){
+    let jx=0,jz=0;
+    for(let i=j;i<3;++i){ jx+=-lens[i]*Math.sin(phi[i]); jz+=lens[i]*Math.cos(phi[i]); }
+    J[j]=jx; J[3+j]=jz;
+  }
+  return J;
+}
 
-// ---------- executive (compiled one-shot program, cycled with random scenes) ----------
-const SEGS=["REACH","CARRY","RETREAT"];
-const ex={seg:0, segT:0, retried:false, lastF:[0,0,0]};
-function target(){
-  if(ex.seg===0) return comp(W.obj[0],GRASP);
-  if(ex.seg===1) return comp(comp(W.obj[1],PLACE),GRASP);
-  return HOME;
+// ---------------- arena: gravity + operator zones ----------------
+const env = { gmag:9.81, gtilt:0, noise:0.004 };
+const zones = [];  // {id,type,x,w,s}
+let zid = 0;
+function fieldAt(p){
+  let gx=env.gmag*Math.sin(env.gtilt), gz=-env.gmag*Math.cos(env.gtilt);
+  for(const z of zones){
+    if(p[0]<z.x-z.w/2||p[0]>z.x+z.w/2) continue;
+    if(z.type==='well') gz-=z.s;
+    else if(z.type==='wind') gx+=z.s;
+  }
+  return [gx,gz];
 }
-function randomizeScene(){
-  do{
-    W.obj[0]={p:[rng(-0.72,0.15),rng(-0.4,0),rng(0.05,0.32)],th:rng(-1.2,1.2)};
-    W.obj[1]={p:[rng(0.3,0.85),rng(-0.5,-0.05),rng(0.03,0.22)],th:rng(-1.2,1.2)};
-  }while(Math.hypot(W.obj[0].p[0]-W.obj[1].p[0],W.obj[0].p[2]-W.obj[1].p[2])<0.5);
+function viscMult(){
+  const ee=fk(arm.q).p[3];
+  let m=1;
+  for(const z of zones)
+    if(z.type==='visc'&&ee[0]>=z.x-z.w/2&&ee[0]<=z.x+z.w/2) m+=z.s;
+  return m;
+}
+function slipAt(x){
+  for(const z of zones)
+    if(z.type==='slip'&&x>=z.x-z.w/2&&x<=z.x+z.w/2) return true;
+  return false;
 }
 
-// ---------- metrics & events ----------
-const M={cyc:0,ev:0,halts:0,rts:[],t:0};
-let pendingEvent=null;   // {t0} — waiting for model err to recover
-function noteEvent(label,kind="ev"){
-  M.ev++; log(label,kind);
-  pendingEvent={t0:M.t};
-  markEvent();
-}
-function checkReadapt(){
-  if(pendingEvent && modelErr()<0.10){
-    M.rts.push((M.t-pendingEvent.t0)*1000); if(M.rts.length>30) M.rts.shift();
-    pendingEvent=null;
+// ---------------- objects ----------------
+const OBJ_DEFS=[
+  {name:'cube', shape:'cube', mass:1.5, size:0.055},
+  {name:'ball', shape:'ball', mass:0.8, size:0.05},
+  {name:'rod',  shape:'rod',  mass:2.2, size:0.10},
+  {name:'ring', shape:'ring', mass:1.1, size:0.055},
+];
+const objs = OBJ_DEFS.map((d,i)=>({...d, id:i, p:[0,0], v:[0,0], state:'rest', delivered:false}));
+const platform = { x:0.72, w:0.24, h:0.16 };
+function scatterObjects(){
+  platform.x = rng(0.45,0.85)*(rnd()<0.5?-1:1);
+  for(const o of objs){
+    let x;
+    do { x = rng(0.3,0.92)*(rnd()<0.5?-1:1); }
+    while(Math.abs(x-platform.x)<0.28 || objs.some(q=>q!==o&&q.state!=='init'&&Math.abs(q.p[0]-x)<0.16));
+    o.p=[x, o.size/2]; o.v=[0,0]; o.state='rest'; o.delivered=false;
   }
 }
+function objStep(o,dt){  // free dynamics after release: fall, land, slide on slip zones
+  if(o.state!=='free') return;
+  const onPlat = Math.abs(o.p[0]-platform.x)<platform.w/2;
+  const floorZ = (onPlat?platform.h:0)+o.size/2;
+  const g=fieldAt(o.p);
+  o.v[0]+=g[0]*dt; o.v[1]+=g[1]*dt;
+  o.p[0]+=o.v[0]*dt; o.p[1]+=o.v[1]*dt;
+  if(o.p[1]<=floorZ){
+    o.p[1]=floorZ; o.v[1]=0;
+    const slip=slipAt(o.p[0]);
+    const mu = slip ? (o.shape==='ball'?0.02:0.08) : (o.shape==='ball'?0.3:3.0);
+    o.v[0]+=g[0]*dt*(slip?1:0.2);                    // slides under lateral field on slip
+    const dec=mu*Math.abs(g[1])*dt;
+    o.v[0]=Math.abs(o.v[0])<=dec?0:o.v[0]-Math.sign(o.v[0])*dec;
+    if(o.v[0]===0) o.state='rest';
+  }
+}
+
+// ---------------- identifiers (port of ArmAdaptive + LengthCalib) ----------------
+const PDIM=12;
+const ja = {
+  th:[[2,0,0,0,0,0,0,0,0,0,0,0],[0,2,0,0,0,0,0,0,0,0,0,0],[0,0,2,0,0,0,0,0,0,0,0,0]],
+  Pm:new Float64Array(PDIM*PDIM), resEma:0.5, pinned:0, cool:0,
+  init(p0=30){ this.Pm.fill(0); for(let i=0;i<PDIM;++i) this.Pm[i*PDIM+i]=p0; },
+  regress(tau,phi,qd){
+    const f=new Float64Array(PDIM);
+    for(let k=0;k<3;++k){ f[k]=tau[k]; f[3+k]=Math.cos(phi[k]); f[6+k]=Math.sin(phi[k]); f[9+k]=-qd[k]; }
+    return f;
+  },
+  observe(qdd,tau,phi,qd,sat){
+    const f=this.regress(tau,phi,qd);
+    if(this.cool>0)--this.cool;
+    let worst=0; const pred=[0,0,0];
+    for(let r=0;r<3;++r){
+      for(let i=0;i<PDIM;++i) pred[r]+=this.th[r][i]*f[i];
+      worst=Math.max(worst,Math.abs(qdd[r]-pred[r]));
+    }
+    this.resEma=0.995*this.resEma+0.005*worst;
+    this.pinned=this.resEma>15?this.pinned+1:0;
+    if(sat) return;
+    if(worst>Math.max(2,8*this.resEma)&&this.cool===0){ this.init(); this.cool=30; }
+    const Pp=new Float64Array(PDIM); let den=0.995;
+    for(let i=0;i<PDIM;++i){
+      for(let j=0;j<PDIM;++j) Pp[i]+=this.Pm[i*PDIM+j]*f[j];
+      den+=f[i]*Pp[i];
+    }
+    for(let r=0;r<3;++r){
+      const e=qdd[r]-pred[r];
+      for(let i=0;i<PDIM;++i) this.th[r][i]+=Pp[i]/den*e;
+    }
+    for(let i=0;i<PDIM;++i)
+      for(let j=0;j<PDIM;++j) this.Pm[i*PDIM+j]=(this.Pm[i*PDIM+j]-Pp[i]*Pp[j]/den)/0.995;
+  },
+  gravFF(phi){  // solve A tff = -bias (Tikhonov), port of ArmAdaptive::torque(u=0,qd=0)
+    const A=new Float64Array(9), rhs=[0,0,0];
+    for(let r=0;r<3;++r){
+      for(let k=0;k<3;++k) A[r*3+k]=this.th[r][k];
+      let b=0;
+      for(let k=0;k<3;++k) b+=this.th[r][3+k]*Math.cos(phi[k])+this.th[r][6+k]*Math.sin(phi[k]);
+      rhs[r]=-b;
+    }
+    const AtA=new Float64Array(9), Atb=[0,0,0];
+    for(let i=0;i<3;++i){
+      for(let r=0;r<3;++r) Atb[i]+=A[r*3+i]*rhs[r];
+      for(let j=0;j<3;++j){
+        let s=0;
+        for(let r=0;r<3;++r) s+=A[r*3+i]*A[r*3+j];
+        AtA[i*3+j]=s+(i===j?0.02:0);
+      }
+    }
+    return solve3([...AtA],Atb);
+  },
+};
+ja.init();
+const cal = {
+  th:[0.3,0.3,0.3], Pm:new Float64Array(9),
+  init(){ this.Pm.fill(0); for(let i=0;i<3;++i) this.Pm[i*3+i]=10; },
+  row(y,f){
+    const Pp=[0,0,0]; let den=1;
+    for(let i=0;i<3;++i){ for(let j=0;j<3;++j) Pp[i]+=this.Pm[i*3+j]*f[j]; den+=f[i]*Pp[i]; }
+    let e=y; for(let i=0;i<3;++i) e-=this.th[i]*f[i];
+    for(let i=0;i<3;++i) this.th[i]+=Pp[i]/den*e;
+    for(let i=0;i<3;++i) for(let j=0;j<3;++j) this.Pm[i*3+j]-=Pp[i]*Pp[j]/den;
+  },
+  observe(q,ee){
+    let a=0; const cx=[],cz=[];
+    for(let i=0;i<3;++i){ a+=q[i]; cx.push(Math.cos(a)); cz.push(Math.sin(a)); }
+    this.row(ee[0]-arm.base[0],cx);
+    this.row(ee[1]-arm.base[1],cz);
+  },
+};
+cal.init();
+
+// ---------------- executive ----------------
+const M={cyc:0,ev:0,halts:0,rts:[],t:0};
+const ex={mode:'CAL', calT:0, calQ0:[...arm.q], obj:0, phase:'REACH', segT:0, retried:0,
+          iw:[0,0,0], ix:0, iz:0, qh:[1.2,-0.9,-0.4], best:1e9, stall:0, lastTau:[0,0,0],
+          grasped:-1, dist:1};
+let halted=false, pendingEvent=null;
 function log(msg,kind=""){
   const li=document.createElement("li"); li.className=kind;
   li.innerHTML=`<b>[${M.t.toFixed(1).padStart(6)}s]</b> ${msg}`;
   const el=$("log"); el.prepend(li);
-  while(el.children.length>60) el.removeChild(el.lastChild);
+  while(el.children.length>70) el.removeChild(el.lastChild);
 }
-
-// ---------- halt / resume ----------
-let halted=false, haltAuto=0;
+function noteEvent(label,kind="ev"){ M.ev++; log(label,kind); pendingEvent={t0:M.t}; evMarks.push(M.t); }
+function checkReadapt(){
+  if(pendingEvent&&ja.resEma<0.3&&(M.t-pendingEvent.t0)>0.05){
+    M.rts.push((M.t-pendingEvent.t0)*1000); if(M.rts.length>30)M.rts.shift();
+    pendingEvent=null;
+  }
+}
+function targetPos(){
+  if(ex.phase==='REACH'){ const o=objs[ex.obj]; return [o.p[0], o.p[1]+0.02]; }
+  if(ex.phase==='CARRY') return [platform.x, platform.h+objs[ex.obj].size+0.06];
+  return [arm.base[0]+0.55*(platform.x>0?-0.5:0.5), 0.75];  // retreat pose, clear of platform
+}
+function nextObject(){
+  let n=0;
+  for(let i=1;i<=4;++i){ const k=(ex.obj+i)%4; if(!objs[k].delivered){ n=k; break; } }
+  if(objs.every(o=>o.delivered)){
+    scatterObjects();
+    log("all objects delivered — arena re-randomized","ok");
+  }
+  ex.obj=objs.findIndex(o=>!o.delivered);
+  ex.phase='REACH'; ex.segT=0; ex.retried=0; ex.best=1e9; ex.stall=0;
+}
 function doHalt(reason){
-  halted=true; M.halts++; W.vel=[0,0,0];  // mechanical brake engaged
+  halted=true; M.halts++;
   $("vbox").classList.add("show"); $("vwhy").textContent=reason;
   $("chip").className="livechip halted"; $("chip").textContent="● HALTED · ENVELOPE VIOLATED";
   log("SAFE HALT — "+reason,"bad");
-  $("ackhint").textContent = alphaTrue()<ctl.aMin ?
-    "envelope check: plant is still outside — raise actuator gain first" : "envelope check: plant back inside — resume enabled";
-  haltAuto = chaosFail ? 2.5 : 0;
   syncAck();
 }
 function syncAck(){
-  const inside = alphaTrue()>=ctl.aMin && alphaTrue()<=ctl.aMax;
-  $("ack").disabled=!inside;
-  $("ack").style.opacity=inside?1:0.45;
-  $("ackhint").textContent = inside ? "envelope check: plant back inside — resume enabled"
-    : "envelope check: plant is still outside — raise actuator gain first";
+  const inside=arm.gain>=0.6;
+  $("ack").disabled=!inside; $("ack").style.opacity=inside?1:0.45;
+  $("ackhint").textContent=inside?"envelope check: plant back inside — resume enabled"
+    :"envelope check: motor gain below envelope floor 0.65 — raise it first";
 }
-function doResume(){
-  if(alphaTrue()<ctl.aMin||alphaTrue()>ctl.aMax) return;
-  halted=false; ctl.init(); ctl.pinned=0; ctl.resEma=0.2; ex.segT=0;
+$("ack").onclick=()=>{
+  if(arm.gain<0.6) return;
+  halted=false; ja.init(); ja.resEma=0.5; ja.pinned=0;
+  ex.iw=[0,0,0]; ex.ix=ex.iz=0; ex.segT=0; ex.retried=0;
   $("vbox").classList.remove("show");
-  $("chip").className="livechip"; $("chip").textContent="● LIVE · ADAPTING";
+  $("chip").className="livechip"; $("chip").textContent="● LIVE · WORKING";
   log("operator acknowledged — covariance reset, resuming","ok");
-  noteEvent("resume: re-identification from scratch");
+  noteEvent("resume: re-identification");
+};
+function startCalibration(msg){
+  ex.mode='CAL'; ex.calT=0; ex.calQ0=[...arm.q];
+  cal.init(); cal.th=[0.3,0.3,0.3];
+  $("chip").className="livechip cal"; $("chip").textContent="◌ SELF-CALIBRATING";
+  if(msg) log(msg,"ev");
 }
-$("ack").onclick=doResume;
 
-// ---------- one simulation step ----------
 function simStep(){
   M.t+=DT;
-  if(halted){
-    if(haltAuto>0){ haltAuto-=DT; if(haltAuto<=0){ // chaos auto-recovery path (labelled)
-      W.gain=Math.max(W.gain,0.5); syncSliders(); log("chaos: gain restored by auto-operator","ok"); syncAck(); doResume(); } }
-    return;
-  }
+  for(const o of objs) objStep(o,DT);
+  if(halted) return;
   chaosTick();
-  const tg=target();
-  const dp=sub(tg.p,W.ee.p), dth=wrap(tg.th-W.ee.th);
-  const d=Math.max(nrm(dp),Math.abs(dth)*0.3);
-  // terminal?
-  ex.segT+=DT;
-  if(nrm(dp)<0.025 && Math.abs(dth)<0.18 && nrm(W.vel)<0.14){
-    if(ex.seg===0){
-      const gd=nrm(sub(W.ee.p,W.obj[0].p));
-      if(gd>=0.13){ log("grip closed on nothing — retrying approach","bad"); ex.segT=0; return; }
-      W.grasped=0;
-      W.graspRel={p:rot(-W.ee.th,sub(W.obj[0].p,W.ee.p)), th:wrap(W.obj[0].th-W.ee.th)};
-      log("grasp closed — payload "+W.payload.toFixed(1)+" kg attached (mass +"+Math.round(100*W.payload/W.mass)+"%)","ok");
-      noteEvent("grasp: plant mass changed");
-    } else if(ex.seg===1){
-      W.grasped=-1;
-      const err=nrm(sub(W.obj[0].p,comp(W.obj[1],PLACE).p));
-      if(err<0.06){ M.cyc++; log(`cycle ${M.cyc} complete — placed at randomized target (err ${(err*1000).toFixed(0)} mm)`,"ok"); }
-      else log(`placement off by ${(err*1000).toFixed(0)} mm — counted as miss`,"bad");
-      noteEvent("release: plant mass changed");
-    } else {
-      randomizeScene(); log("scene re-randomized — next cycle","");
+
+  const noisyQd=arm.qd.map(v=>v+env.noise*gauss());
+  const {p:pts,phi}=fk(arm.q);
+  const ee=pts[3];
+
+  if(ex.mode==='CAL'){
+    // babbling: PD wiggle + both identifiers watching (train before work)
+    ex.calT+=DT;
+    const Kp=[120,55,12],Kd=[16,7,1.6];
+    const tau=[0,1,2].map(j=>{
+      const qref=ex.calQ0[j]+0.4*Math.sin((1.1+0.4*j)*ex.calT+j);
+      return Kp[j]*(qref-arm.q[j])-Kd[j]*noisyQd[j];
+    });
+    const qdb=[...arm.qd];
+    armStep(tau,DT);
+    ja.observe([0,1,2].map(j=>(arm.qd[j]-qdb[j])/DT),tau,phi,qdb,false);
+    if((ex.calT*500|0)%5===0) cal.observe(arm.q,[ee[0]+0.002*gauss(),ee[1]+0.002*gauss()]);
+    ex.lastTau=tau;
+    if(ex.calT>6){
+      ex.mode='WORK';
+      $("chip").className="livechip"; $("chip").textContent="● LIVE · WORKING";
+      log(`body learned: l̂ = ${cal.th.map(v=>v.toFixed(3)).join(", ")} m (true 0.420, 0.360, 0.250)`,"ok");
+      nextObject();
     }
-    ex.seg=(ex.seg+1)%3; ex.segT=0; ex.retried=false;
     return;
   }
-  if(ex.segT>10){  // timeout
-    if(!ex.retried){ ex.retried=true; ex.segT=0; ctl.init(); log("segment timeout — covariance reset, one retry","bad"); }
-    else { doHalt("segment unreachable twice under current physics — fact violated, no sibling explains it"); return; }
+
+  // ---- task control (port of the validated C++ loop) ----
+  const tgt=targetPos();
+  const e=[tgt[0]-ee[0], tgt[1]-ee[1]];
+  const dist=Math.hypot(e[0],e[1]);
+  ex.dist=dist;
+  const spd=Math.hypot(...arm.qd);
+  ex.segT+=DT;
+
+  // terminal
+  if(dist<0.045&&spd<0.35){
+    if(ex.phase==='REACH'){
+      const o=objs[ex.obj];
+      if(Math.hypot(ee[0]-o.p[0],ee[1]-o.p[1])<0.11){
+        ex.grasped=ex.obj; o.state='held'; arm.payload=o.mass;
+        log(`grasped the ${o.name} (${o.mass.toFixed(1)} kg) — wrist plant changed`,"ok");
+        noteEvent("grasp: payload attached");
+        ex.phase='CARRY';
+      } else { log("grip closed on nothing — re-approaching","bad"); }
+    } else if(ex.phase==='CARRY'){
+      const o=objs[ex.obj];
+      o.state='free'; o.p=[ee[0],ee[1]-0.02]; o.v=[0,0];
+      ex.grasped=-1; arm.payload=0;
+      o.delivered=true; o.pendingCheck=M.t+1.2;
+      log(`released the ${o.name} over the platform`,"");
+      noteEvent("release: payload detached");
+      ex.phase='RETREAT';
+    } else {
+      // verify deliveries that settled
+      nextObject();
+    }
+    ex.segT=0; ex.retried=0; ex.best=1e9; ex.stall=0; ex.ix=ex.iz=0;
+    return;
   }
-  // control
-  const vm=vMeas();
-  let vd=sc(dp,2.5); const vn=nrm(vd); if(vn>0.55) vd=sc(vd,0.55/vn);
-  let u=sc(sub(vd,vm),6.0);
-  const fade=Math.min(1,d/0.1);
-  u=add(u,sc([Math.sin(3.1*M.t),Math.sin(4.3*M.t+1),Math.sin(5.7*M.t+2)],0.6*fade));
-  const F=ctl.force(u,vm); ex.lastF=F;
-  let om=3.0*dth; om=Math.max(-1.5,Math.min(1.5,om));
-  stepWorld(F,om,DT);
-  const vm2=vMeas();
-  ctl.observe(sc(sub(vm2,vm),1/DT),F,vm);
-  if(ctl.pinned>300) { doHalt("adaptation pinned at projection boundary — α outside declared envelope [0.05, 5.0]; never extrapolate"); return; }
+  if(ex.segT>14){
+    if(ex.retried<1){ ex.retried++; ex.segT=0; ja.init(); log("segment timeout — covariance reset, one retry","bad"); }
+    else { doHalt("segment unreachable twice under current physics — outside the declared workspace/physics envelope"); return; }
+  }
+
+  // outer loop: braking profile + integral + DLS + null-space + stall escape
+  if(dist<ex.best-0.005){ ex.best=dist; ex.stall=0; }
+  else if(++ex.stall>2500){
+    ex.qh[1]=-ex.qh[1]*0.5-0.9; ex.qh[2]=-1.6-ex.qh[2];
+    ex.stall=0; ex.ix=ex.iz=0;
+  }
+  ex.ix=Math.max(-0.15,Math.min(0.15,ex.ix+1.5*e[0]*DT));
+  ex.iz=Math.max(-0.15,Math.min(0.15,ex.iz+1.5*e[1]*DT));
+  const J=jac(cal.th,arm.q);
+  const vmag=Math.min(0.7,1.1*Math.sqrt(Math.max(dist,1e-9)));
+  const vx=vmag*e[0]/Math.max(dist,1e-9)+ex.ix, vz=vmag*e[1]/Math.max(dist,1e-9)+ex.iz;
+  const A=J[0]*J[0]+J[1]*J[1]+J[2]*J[2]+0.01, B=J[0]*J[3]+J[1]*J[4]+J[2]*J[5],
+        C=J[3]*J[3]+J[4]*J[4]+J[5]*J[5]+0.01, det=A*C-B*B;
+  const wx=(C*vx-B*vz)/det, wz=(-B*vx+A*vz)/det;
+  const qd_des=[0,1,2].map(j=>J[j]*wx+J[3+j]*wz);
+  const pn=[0,1,2].map(j=>0.8*(ex.qh[j]-arm.q[j]));
+  let pjx=0,pjz=0;
+  for(let j=0;j<3;++j){ pjx+=J[j]*pn[j]; pjz+=J[3+j]*pn[j]; }
+  const nx=(C*pjx-B*pjz)/det, nz=(-B*pjx+A*pjz)/det;
+  for(let j=0;j<3;++j) qd_des[j]+=pn[j]-(J[j]*nx+J[3+j]*nz);
+
+  // inner loop: velocity PI + supervisor gravity feedforward + gated dither
+  const Kv=[16,7,1.6],KiJ=[40,18,4];
+  const tff=ja.gravFF(phi);
+  const ffs=ja.resEma<0.3?1:0.3/ja.resEma;
+  const dith=0.35*Math.min(1,ja.resEma/0.15);
+  const tau=[0,0,0], qdb=[...arm.qd];
+  for(let j=0;j<3;++j){
+    const qde=qd_des[j]+dith*Math.sin((3.1+j)*M.t+j)-noisyQd[j];
+    ex.iw[j]=Math.max(-70,Math.min(70,ex.iw[j]+KiJ[j]*qde*DT));
+    tau[j]=Kv[j]*qde+ex.iw[j]+ffs*tff[j];
+  }
+  const mx=Math.max(Math.abs(tau[0]),Math.abs(tau[1]),Math.abs(tau[2]));
+  const sat=mx>TAU_MAX;
+  if(sat) for(let j=0;j<3;++j) tau[j]*=TAU_MAX/mx;
+  ex.lastTau=tau;
+  armStep(tau,DT);
+  // held object follows the gripper
+  if(ex.grasped>=0){ const ee2=fk(arm.q).p[3]; const o=objs[ex.grasped]; o.p=[ee2[0],ee2[1]-0.02]; }
+  ja.observe([0,1,2].map(j=>(arm.qd[j]-qdb[j])/DT),tau,phi,qdb,sat);
+  if(ja.pinned>400){ doHalt("adaptation innovation unrecoverable — motor gain outside declared envelope [0.65, 1.5]; never extrapolate"); return; }
   checkReadapt();
-  pushSample();
+  pushSample(dist);
 }
 
-// ---------- chaos ----------
+// delivery verification (after objects settle)
+setInterval(()=>{
+  for(const o of objs){
+    // rescue: a zone can shove an object beyond the arm's reach — respawn it
+    if(o.state==='rest'&&Math.abs(o.p[0])>0.98){
+      o.p=[rng(0.3,0.9)*(rnd()<0.5?-1:1), o.size/2]; o.v=[0,0]; o.delivered=false;
+      log(`${o.name} pushed out of reach — respawned in the arena`,"bad");
+    }
+    if(o.pendingCheck&&M.t>o.pendingCheck&&o.state==='rest'){
+      o.pendingCheck=0;
+      const on=Math.abs(o.p[0]-platform.x)<platform.w/2+0.02&&o.p[1]>platform.h-0.02;
+      if(on){ M.cyc++; log(`✓ ${o.name} delivered (${M.cyc} total)`,"ok"); }
+      else { o.delivered=false; log(`✗ ${o.name} slid off / missed — will re-pick`,"bad"); }
+    }
+  }
+},300);
+
+// ---------------- chaos ----------------
 let chaosOn=false, chaosFail=false, chaosNext=0;
 function chaosTick(){
   if(!chaosOn) return;
   chaosNext-=DT;
   if(chaosNext>0) return;
-  chaosNext=rng(2,4);
-  const failRoll = chaosFail && rnd()<0.12;
-  if(failRoll){ W.gain=0.03; syncSliders(); log("CHAOS: actuator failure injected (gain 3%)","bad"); return; }
-  const pick=Math.floor(rng(0,5));
-  if(pick===0){ W.gtilt=rng(-0.44,0.44); noteEvent(`CHAOS: gravity tilt → ${(W.gtilt*57.3).toFixed(0)}°`); }
-  else if(pick===1){ W.gmag=rng(4,14); noteEvent(`CHAOS: gravity → ${W.gmag.toFixed(1)} m/s²`); }
-  else if(pick===2){ W.gain=rng(0.35,1.7); noteEvent(`CHAOS: actuator gain → ${Math.round(W.gain*100)}%`); }
-  else if(pick===3){ W.wind=[rng(-3.5,3.5),0,rng(-3.5,3.5)]; noteEvent(`CHAOS: wind → (${W.wind[0].toFixed(1)}, ${W.wind[2].toFixed(1)}) m/s²`); }
-  else { W.payload=rng(0.3,4.5); noteEvent(`CHAOS: payload mass → ${W.payload.toFixed(1)} kg`); }
+  chaosNext=rng(2.5,4.5);
+  if(chaosFail&&rnd()<0.10){ arm.gain=0.08; syncSliders(); log("CHAOS: motor failure injected (gain 8%)","bad"); return; }
+  const pick=Math.floor(rng(0,6));
+  if(pick===0){ env.gtilt=rng(-0.4,0.4); noteEvent(`CHAOS: gravity tilt → ${(env.gtilt*57.3).toFixed(0)}°`); }
+  else if(pick===1){ env.gmag=rng(4,14); noteEvent(`CHAOS: gravity → ${env.gmag.toFixed(1)} m/s²`); }
+  else if(pick===2){ arm.gain=rng(0.7,1.4); noteEvent(`CHAOS: motor gain → ${Math.round(arm.gain*100)}%`); }
+  else if(pick===3){ arm.fric=rng(0.2,2.5); noteEvent(`CHAOS: joint friction → ${arm.fric.toFixed(2)}`); }
+  else if(pick===4){ const o=objs[Math.floor(rng(0,4))]; o.mass=rng(0.4,4);
+    if(ex.grasped===o.id) arm.payload=o.mass;
+    noteEvent(`CHAOS: ${o.name} mass → ${o.mass.toFixed(1)} kg`); refreshObjUI(); }
+  else {
+    if(zones.length>=3){ const z=zones[Math.floor(rng(0,zones.length))]; z.s=rng(0.5,1)* (z.type==='wind'?rng(-6,6):rng(1,7)); noteEvent(`CHAOS: zone ${z.type} strength changed`); }
+    else { addZone(['well','wind','visc','slip'][Math.floor(rng(0,4))], rng(-0.8,0.8), rng(0.25,0.5), 0);
+      noteEvent("CHAOS: new zone dropped into the arena"); }
+    refreshZoneUI();
+  }
   syncSliders();
 }
 
-// ---------- console wiring ----------
+// ---------------- console wiring ----------------
 const sliders=[
-  ["s_pay","o_pay",v=>{W.payload=+v; return v+" kg"},()=>W.payload],
-  ["s_gmag","o_gmag",v=>{W.gmag=+v; return (+v).toFixed(1)+" m/s²"},()=>W.gmag],
-  ["s_gtilt","o_gtilt",v=>{W.gtilt=v*Math.PI/180; return v+"°"},()=>W.gtilt*180/Math.PI],
-  ["s_gain","o_gain",v=>{W.gain=+v; if(halted)syncAck(); return (+v).toFixed(2)},()=>W.gain],
-  ["s_drag","o_drag",v=>{W.drag=+v; return (+v).toFixed(2)},()=>W.drag],
-  ["s_wx","o_wx",v=>{W.wind[0]=+v; return (+v).toFixed(1)+" m/s²"},()=>W.wind[0]],
-  ["s_wz","o_wz",v=>{W.wind[2]=+v; return (+v).toFixed(1)+" m/s²"},()=>W.wind[2]],
-  ["s_noise","o_noise",v=>{W.noise=+v; return (v*1000).toFixed(1)+" mm/s"},()=>W.noise],
+  ["s_gmag","o_gmag",v=>{env.gmag=+v; return (+v).toFixed(1)+" m/s²"},()=>env.gmag],
+  ["s_gtilt","o_gtilt",v=>{env.gtilt=v*Math.PI/180; return Math.round(v)+"°"},()=>env.gtilt*180/Math.PI],
+  ["s_gain","o_gain",v=>{arm.gain=+v; if(halted)syncAck(); return (+v).toFixed(2)},()=>arm.gain],
+  ["s_fric","o_fric",v=>{arm.fric=+v; return (+v).toFixed(2)},()=>arm.fric],
+  ["s_noise","o_noise",v=>{env.noise=+v; return Math.round(v*1000)+" mrad/s"},()=>env.noise],
 ];
-let slideTimer=null;  // coalesce slider drags into one logged event
+let slideTimer=null;
 for(const [sid,oid,setf] of sliders){
   $(sid).addEventListener("input",e=>{
     $(oid).textContent=setf(e.target.value);
-    if(halted) syncAck();
     clearTimeout(slideTimer);
-    slideTimer=setTimeout(()=>noteEvent("operator changed physics via console"),400);
+    slideTimer=setTimeout(()=>noteEvent("operator changed arena physics"),400);
   });
 }
 function syncSliders(){
@@ -443,37 +717,82 @@ function syncSliders(){
     const v=getf(); $(sid).value=v; $(oid).textContent=setf(String(Math.round(v*1000)/1000));
   }
 }
-$("f_mass").onclick=()=>{ W.payload=Math.min(5,W.payload*2); syncSliders(); noteEvent("FAULT: payload ×2 → "+W.payload.toFixed(1)+" kg"); };
-$("f_flip").onclick=()=>{ W.wind=[rng(-4,4),0,rng(-4,4)]; syncSliders(); noteEvent(`FAULT: wind burst (${W.wind[0].toFixed(1)}, ${W.wind[2].toFixed(1)}) m/s²`); };
-$("f_motor").onclick=()=>{ W.gain=0.05*rng(0.5,1); syncSliders(); log("FAULT: motor degraded to "+(W.gain*100).toFixed(0)+"%","bad"); };
+$("f_mass").onclick=()=>{ const o=objs[ex.obj]; o.mass=Math.min(5,o.mass*2);
+  if(ex.grasped===o.id) arm.payload=o.mass;
+  refreshObjUI(); noteEvent(`FAULT: ${o.name} mass ×2 → ${o.mass.toFixed(1)} kg`); };
+$("f_motor").onclick=()=>{ arm.gain=0.08; syncSliders(); log("FAULT: motor degraded to 8%","bad"); };
+$("f_recal").onclick=()=>startCalibration("operator requested recalibration — babbling");
 $("chaos").onclick=e=>{ chaosOn=!chaosOn; e.target.setAttribute("aria-pressed",chaosOn);
   e.target.textContent="CHAOS: "+(chaosOn?"ON":"OFF"); chaosNext=0.5;
-  log(chaosOn?"CHAOS mode engaged — randomized physics every 2–4 s":"CHAOS mode off", chaosOn?"ev":""); };
+  log(chaosOn?"CHAOS engaged — randomized physics/zones every 2.5–4.5 s":"CHAOS off",chaosOn?"ev":""); };
 $("chaosfail").onclick=e=>{ chaosFail=!chaosFail; e.target.setAttribute("aria-pressed",chaosFail); };
 let speed=1;
 $("spd").onclick=e=>{ speed=speed===1?2:speed===2?4:1; e.target.textContent="SPEED "+speed+"×"; };
 
-// ---------- rolling chart buffers ----------
-const WIN=15; // seconds
+// zones UI
+function addZone(type,x,w,quiet){
+  if(zones.length>=4){ log("zone limit (4) reached","bad"); return; }
+  const s=type==='wind'?rng(-5,5):type==='well'?4:type==='visc'?4:1;
+  zones.push({id:++zid,type,x,w,s:type==='slip'?1:s});
+  if(!quiet) noteEvent(`zone added: ${type}`);
+  refreshZoneUI();
+}
+$("zadd").onclick=()=>addZone($("ztype").value, rng(-0.7,0.7), 0.35, 0);
+const ZICON={well:'⬇',wind:'➡',visc:'≋',slip:'⌁'};
+function refreshZoneUI(){
+  const el=$("zonelist");
+  el.innerHTML="";
+  for(const z of zones){
+    const row=document.createElement("div");
+    row.className="zone-row";
+    row.innerHTML=`<span>${ZICON[z.type]}</span><span class="zl">${z.type}</span>
+      <input type="range" min="-1" max="1" step="0.02" value="${z.x}" aria-label="zone position">
+      <input type="range" min="0.15" max="0.8" step="0.01" value="${z.w}" aria-label="zone width">
+      <input type="range" min="${z.type==='wind'?-8:0}" max="8" step="0.1" value="${z.s}" aria-label="zone strength" ${z.type==='slip'?'disabled':''}>
+      <button class="zone-x" aria-label="remove zone">✕</button>`;
+    const [rx,rw,rs]=row.querySelectorAll("input");
+    rx.oninput=e=>{ z.x=+e.target.value; };
+    rw.oninput=e=>{ z.w=+e.target.value; };
+    rs.oninput=e=>{ z.s=+e.target.value; clearTimeout(slideTimer);
+      slideTimer=setTimeout(()=>noteEvent("operator tuned a zone"),400); };
+    row.querySelector("button").onclick=()=>{ zones.splice(zones.indexOf(z),1); refreshZoneUI(); noteEvent("zone removed"); };
+    el.appendChild(row);
+  }
+}
+// objects UI
+const OICON=['▪','●','▬','◦'];
+function refreshObjUI(){
+  const el=$("objlist");
+  el.innerHTML="";
+  objs.forEach((o,i)=>{
+    const row=document.createElement("div");
+    row.className="obj-row";
+    row.innerHTML=`<span style="color:var(--s-true)">${OICON[i]}</span><span class="on">${o.name}</span>
+      <input type="range" min="0.2" max="5" step="0.1" value="${o.mass}" aria-label="${o.name} mass">
+      <output style="font:500 12px 'IBM Plex Mono',monospace;text-align:right">${o.mass.toFixed(1)} kg</output>`;
+    const inp=row.querySelector("input"), out=row.querySelector("output");
+    inp.oninput=e=>{ o.mass=+e.target.value; out.textContent=o.mass.toFixed(1)+" kg";
+      if(ex.grasped===o.id) arm.payload=o.mass;
+      clearTimeout(slideTimer); slideTimer=setTimeout(()=>noteEvent(`operator set ${o.name} mass`),400); };
+    el.appendChild(row);
+  });
+}
+
+// ---------------- charts ----------------
+const WIN=15;
 function mkBuf(n){ return {t:[],v:Array.from({length:n},()=>[])}; }
-const bufA=mkBuf(2), bufG=mkBuf(4), bufV=mkBuf(1), evMarks=[];
-let sampleSkip=0;
-function pushSample(){
-  if(++sampleSkip%2) return;
+const bufR=mkBuf(1), bufA=mkBuf(2), bufD=mkBuf(1), evMarks=[];
+let skip=0;
+function pushSample(dist){
+  if(++skip%4) return;
   const t=M.t;
   const push=(b,vals)=>{ b.t.push(t); vals.forEach((v,i)=>b.v[i].push(v));
     while(b.t.length&&b.t[0]<t-WIN){ b.t.shift(); b.v.forEach(a=>a.shift()); } };
-  push(bufA,[ctl.th[0],alphaTrue()]);
-  const gt=gEffTrue();
-  push(bufG,[ctl.th[3],gt[2],ctl.th[1],gt[0]]);
-  const tgp=target().p;
-  let vd=sc(sub(tgp,W.ee.p),2.5); const vn=nrm(vd); if(vn>0.55)vd=sc(vd,0.55/vn);
-  push(bufV,[nrm(sub(vd,W.vel))]);
+  push(bufR,[Math.min(ja.resEma,8)]);
+  push(bufA,[Math.min(Math.max(ja.th[2][2],-5),40), alphaTrue3()]);
+  push(bufD,[dist]);
   while(evMarks.length&&evMarks[0]<t-WIN) evMarks.shift();
 }
-function markEvent(){ evMarks.push(M.t); }
-
-// ---------- chart renderer ----------
 function drawChart(cvId,buf,colors,dashes,opts={}){
   const cv=$(cvId), c=cv.getContext("2d"), Wd=cv.width,H=cv.height, ml=56,mr=10,mt=8,mb=20;
   c.clearRect(0,0,Wd,H);
@@ -481,17 +800,9 @@ function drawChart(cvId,buf,colors,dashes,opts={}){
   const t1=buf.t[buf.t.length-1], t0=Math.max(0,t1-WIN), span=Math.max(2,t1-t0);
   let lo=Infinity,hi=-Infinity;
   for(const s of buf.v) for(const v of s){ if(v<lo)lo=v; if(v>hi)hi=v; }
-  if(opts.band){ lo=Math.min(lo,opts.band[0]-0.02); hi=Math.max(hi,Math.min(opts.band[1],hi+0.3)); }
   if(opts.zeroFloor) lo=Math.min(lo,0);
   if(lo===hi){lo-=1;hi+=1;} const pad=(hi-lo)*0.12; lo-=pad; hi+=pad;
   const X=t=>ml+(t-t0)/span*(Wd-ml-mr), Y=v=>mt+(hi-v)/(hi-lo)*(H-mt-mb);
-  // envelope band
-  if(opts.band){
-    c.fillStyle=css("--band");
-    const y1=Y(Math.min(hi,opts.band[1])), y2=Y(Math.max(lo,opts.band[0]));
-    c.fillRect(ml,y1,Wd-ml-mr,y2-y1);
-  }
-  // grid
   c.strokeStyle=css("--grid"); c.lineWidth=1; c.fillStyle=css("--muted");
   c.font="500 15px 'IBM Plex Mono',monospace"; c.textAlign="right";
   for(let i=0;i<=3;++i){ const v=lo+(hi-lo)*i/3, y=Y(v);
@@ -499,18 +810,16 @@ function drawChart(cvId,buf,colors,dashes,opts={}){
     c.fillText(v.toFixed(2),ml-6,y+5); }
   c.textAlign="center";
   for(let t=Math.ceil(t0);t<=t1;t+=3) c.fillText(t.toFixed(0)+"s",X(t),H-4);
-  // event markers
   c.strokeStyle=css("--s-true"); c.setLineDash([3,4]); c.globalAlpha=0.7;
   for(const t of evMarks){ if(t<t0)continue; c.beginPath(); c.moveTo(X(t),mt); c.lineTo(X(t),H-mb); c.stroke(); }
   c.setLineDash([]); c.globalAlpha=1;
-  // series
   buf.v.forEach((s,i)=>{
     c.strokeStyle=colors[i]; c.lineWidth=2; if(dashes[i])c.setLineDash([6,4]);
     c.beginPath();
     for(let k=0;k<s.length;++k){ const x=X(buf.t[k]),y=Y(s[k]); k?c.lineTo(x,y):c.moveTo(x,y); }
     c.stroke(); c.setLineDash([]);
   });
-  cv._map={X,Y,t0,t1,buf,lo,hi};
+  cv._map={t0,t1,buf};
 }
 function hookTip(cvId,tipId,names){
   const cv=$(cvId),tip=$(tipId);
@@ -526,21 +835,15 @@ function hookTip(cvId,tipId,names){
   });
   cv.addEventListener("mouseleave",()=>tip.style.opacity=0);
 }
-hookTip("ch_a","tip_a",["α̂","α"]);
-hookTip("ch_g","tip_g",["ĝz","gz","ĝx","gx"]);
-hookTip("ch_v","tip_v",["|v err|"]);
+hookTip("ch_res","tip_res",["innovation"]);
+hookTip("ch_a","tip_a",["Â₃₃","α₃"]);
+hookTip("ch_d","tip_d",["dist"]);
 
-// ---------- scene ----------
+// ---------------- scene ----------------
 const cv=$("scene"), cx=cv.getContext("2d");
-const view={x0:-0.95,x1:1.1,z0:-0.08,z1:1.0};
+const view={x0:-1.25,x1:1.25,z0:-0.1,z1:1.5};
 const SX=x=>(x-view.x0)/(view.x1-view.x0)*cv.width;
 const SZ=z=>cv.height-(z-view.z0)/(view.z1-view.z0)*cv.height;
-function box(cxp,czp,half,th,fill,stroke){
-  cx.save(); cx.translate(SX(cxp),SZ(czp)); cx.rotate(-th*0.5); // mild visual yaw cue
-  if(fill){cx.fillStyle=fill; cx.fillRect(-half,-half,2*half,2*half);}
-  if(stroke){cx.strokeStyle=stroke; cx.strokeRect(-half,-half,2*half,2*half);}
-  cx.restore();
-}
 function arrow(x,y,dx,dy,color,w){
   const L=Math.hypot(dx,dy); if(L<2)return;
   cx.strokeStyle=color; cx.fillStyle=color; cx.lineWidth=w; cx.lineCap="round";
@@ -555,82 +858,117 @@ function drawScene(){
   const ink=css("--ink"),muted=css("--muted"),faint=css("--faint"),est=css("--s-est"),
         tru=css("--s-true"),line=css("--line"),p2=css("--panel2");
   cx.clearRect(0,0,cv.width,cv.height);
-  // grid
+  // grid + floor
   cx.strokeStyle=css("--grid"); cx.lineWidth=1;
-  for(let x=-0.8;x<=1.0;x+=0.2){cx.beginPath();cx.moveTo(SX(x),0);cx.lineTo(SX(x),cv.height);cx.stroke();}
-  for(let z=0.2;z<=1.0;z+=0.2){cx.beginPath();cx.moveTo(0,SZ(z));cx.lineTo(cv.width,SZ(z));cx.stroke();}
-  cx.strokeStyle=line; cx.lineWidth=2.5;
-  cx.beginPath(); cx.moveTo(0,SZ(0)); cx.lineTo(cv.width,SZ(0)); cx.stroke();
-  // gravity + wind indicators
-  const g=gvec();
-  arrow(cv.width-100,60,g[0]*5.5,-g[2]*5.5,tru,4);
-  cx.fillStyle=muted; cx.font="500 19px 'IBM Plex Mono',monospace"; cx.textAlign="center";
-  cx.fillText("g "+W.gmag.toFixed(1),cv.width-100,60+W.gmag*5.5+26);
-  if(Math.abs(W.wind[0])+Math.abs(W.wind[2])>0.05){
-    arrow(cv.width-230,80,W.wind[0]*16,-W.wind[2]*16,est,3);
-    cx.fillText("wind",cv.width-230,130);
+  for(let x=-1.2;x<=1.2;x+=0.2){cx.beginPath();cx.moveTo(SX(x),0);cx.lineTo(SX(x),SZ(0));cx.stroke();}
+  for(let z=0.25;z<=1.5;z+=0.25){cx.beginPath();cx.moveTo(0,SZ(z));cx.lineTo(cv.width,SZ(z));cx.stroke();}
+  // zones
+  for(const z of zones){
+    const zx=SX(z.x-z.w/2), zw=SX(z.x+z.w/2)-zx;
+    cx.fillStyle=css("--z-"+z.type);
+    if(z.type==='slip') cx.fillRect(zx,SZ(0)-8,zw,8);
+    else cx.fillRect(zx,SZ(1.45),zw,SZ(0)-SZ(1.45));
+    cx.fillStyle=muted; cx.font="500 17px 'IBM Plex Mono',monospace"; cx.textAlign="center";
+    cx.fillText(ZICON[z.type]+" "+z.type+(z.type==='slip'?'':' '+z.s.toFixed(1)),SX(z.x),SZ(z.type==='slip'?0.06:1.38));
+    cx.textAlign="left";
   }
-  cx.textAlign="left";
-  // targets
-  const tg=target();
-  cx.setLineDash([7,7]); cx.strokeStyle=faint; cx.lineWidth=2;
-  cx.strokeRect(SX(tg.p[0])-24,SZ(tg.p[2])-24,48,48); cx.setLineDash([]);
-  // obj1 platform
-  const o1=W.obj[1];
+  cx.strokeStyle=line; cx.lineWidth=3;
+  cx.beginPath(); cx.moveTo(0,SZ(0)); cx.lineTo(cv.width,SZ(0)); cx.stroke();
+  // gravity arrow
+  const g=fieldAt([1.05,1.2]);
+  arrow(cv.width-90,70,env.gmag*Math.sin(env.gtilt)*5,env.gmag*Math.cos(env.gtilt)*5,tru,4);
+  cx.fillStyle=muted; cx.font="500 18px 'IBM Plex Mono',monospace"; cx.textAlign="center";
+  cx.fillText("g "+env.gmag.toFixed(1),cv.width-90,70+env.gmag*5+24); cx.textAlign="left";
+  void g;
+  // platform
+  const px=SX(platform.x-platform.w/2), pw=SX(platform.x+platform.w/2)-px;
   cx.fillStyle=p2; cx.strokeStyle=muted; cx.lineWidth=2.5;
-  cx.fillRect(SX(o1.p[0])-54,SZ(o1.p[2])-13,108,26); cx.strokeRect(SX(o1.p[0])-54,SZ(o1.p[2])-13,108,26);
-  cx.fillStyle=muted; cx.font="500 17px 'IBM Plex Mono',monospace";
-  cx.fillText("obj1",SX(o1.p[0])-17,SZ(o1.p[2])+48);
-  // obj0
-  const o0=W.obj[0];
-  box(o0.p[0],o0.p[2],22,o0.th,tru,tru);
-  cx.fillStyle=muted; cx.fillText("obj0 "+W.payload.toFixed(1)+"kg",SX(o0.p[0])-38,SZ(o0.p[2])+50);
-  // EE + force vector + velocity
-  const ex0=SX(W.ee.p[0]),ez0=SZ(W.ee.p[2]);
-  arrow(ex0,ez0,ex.lastF[0]*3.2,-ex.lastF[2]*3.2,est,3);
-  const open=W.grasped<0?18:4;
-  cx.strokeStyle=est; cx.lineWidth=6; cx.lineCap="round";
-  cx.beginPath(); cx.moveTo(ex0,ez0-44); cx.lineTo(ex0,ez0-15); cx.stroke();
-  cx.beginPath(); cx.moveTo(ex0-15-open,ez0+8); cx.lineTo(ex0-15-open,ez0-8);
-  cx.lineTo(ex0+15+open,ez0-8); cx.lineTo(ex0+15+open,ez0+8); cx.stroke();
+  cx.fillRect(px,SZ(platform.h),pw,SZ(0)-SZ(platform.h));
+  cx.strokeRect(px,SZ(platform.h),pw,SZ(0)-SZ(platform.h));
+  cx.fillStyle=faint; cx.font="500 16px 'IBM Plex Mono',monospace"; cx.textAlign="center";
+  cx.fillText("DELIVER HERE",SX(platform.x),SZ(platform.h)-10); cx.textAlign="left";
+  // objects
+  objs.forEach((o,i)=>{
+    if(o.state==='held') return;
+    const ox=SX(o.p[0]), oz=SZ(o.p[1]), s=o.size/(view.x1-view.x0)*cv.width;
+    cx.fillStyle=o.delivered?css("--ok"):tru; cx.strokeStyle=cx.fillStyle; cx.lineWidth=3;
+    if(o.shape==='cube') cx.fillRect(ox-s,oz-s,2*s,2*s);
+    else if(o.shape==='ball'){ cx.beginPath(); cx.arc(ox,oz,s,0,7); cx.fill(); }
+    else if(o.shape==='rod') cx.fillRect(ox-2*s,oz-s*0.4,4*s,0.8*s);
+    else { cx.beginPath(); cx.arc(ox,oz,s,0,7); cx.stroke(); }
+  });
+  // pedestal + arm
+  cx.fillStyle=p2; cx.strokeStyle=muted; cx.lineWidth=2.5;
+  const bx=SX(arm.base[0]), bz=SZ(arm.base[1]);
+  cx.fillRect(bx-26,bz,52,SZ(0)-bz); cx.strokeRect(bx-26,bz,52,SZ(0)-bz);
+  const {p:pts}=fk(arm.q);
+  cx.lineCap="round";
+  for(let i=0;i<3;++i){
+    cx.strokeStyle=est; cx.lineWidth=16-4*i;
+    cx.beginPath(); cx.moveTo(SX(pts[i][0]),SZ(pts[i][1])); cx.lineTo(SX(pts[i+1][0]),SZ(pts[i+1][1])); cx.stroke();
+  }
+  for(let i=0;i<3;++i){
+    cx.fillStyle=p2; cx.strokeStyle=est; cx.lineWidth=3;
+    cx.beginPath(); cx.arc(SX(pts[i][0]),SZ(pts[i][1]),9-i,0,7); cx.fill(); cx.stroke();
+  }
+  // gripper
+  const ee=pts[3], ex2=SX(ee[0]), ez=SZ(ee[1]);
+  const open=ex.grasped<0?12:4;
+  cx.strokeStyle=est; cx.lineWidth=5;
+  cx.beginPath(); cx.moveTo(ex2-7-open,ez+14); cx.lineTo(ex2-7-open,ez-2); cx.lineTo(ex2+7+open,ez-2);
+  cx.lineTo(ex2+7+open,ez+14); cx.stroke();
+  // held object at gripper
+  if(ex.grasped>=0){
+    const o=objs[ex.grasped], s=o.size/(view.x1-view.x0)*cv.width;
+    cx.fillStyle=tru;
+    if(o.shape==='cube') cx.fillRect(ex2-s,ez+6,2*s,2*s);
+    else if(o.shape==='ball'){ cx.beginPath(); cx.arc(ex2,ez+6+s,s,0,7); cx.fill(); }
+    else if(o.shape==='rod') cx.fillRect(ex2-2*s,ez+6,4*s,0.8*s);
+    else { cx.strokeStyle=tru; cx.lineWidth=3; cx.beginPath(); cx.arc(ex2,ez+6+s,s,0,7); cx.stroke(); }
+  }
+  // target marker
+  if(ex.mode==='WORK'){
+    const tg=targetPos();
+    cx.setLineDash([6,6]); cx.strokeStyle=faint; cx.lineWidth=2;
+    cx.strokeRect(SX(tg[0])-18,SZ(tg[1])-18,36,36); cx.setLineDash([]);
+  }
   // HUD
-  cx.fillStyle=ink; cx.font="600 22px 'Chakra Petch',monospace";
-  cx.fillText(SEGS[ex.seg]+(W.grasped>=0?" · GRASPED":""),16,34);
+  cx.fillStyle=ink; cx.font="600 24px 'Chakra Petch',monospace";
+  cx.fillText(ex.mode==='CAL'?"SELF-CALIBRATION · learning body":
+    (ex.phase+" · "+objs[ex.obj].name+(ex.grasped>=0?" (held)":"")),16,36);
   cx.fillStyle=muted; cx.font="500 17px 'IBM Plex Mono',monospace";
-  cx.fillText("α̂ "+ctl.th[0].toFixed(3)+"  α "+alphaTrue().toFixed(3)+"  |F| "+nrm(ex.lastF).toFixed(1)+" N",16,62);
+  cx.fillText("l̂ ["+cal.th.map(v=>v.toFixed(2)).join(" ")+"]  τ ["
+    +ex.lastTau.map(v=>v.toFixed(0)).join(" ")+"] Nm  innov "+ja.resEma.toFixed(2),16,64);
 }
 
-// ---------- main loop ----------
-// simulation is driven by wall-clock setInterval, NOT requestAnimationFrame:
-// cross-origin iframes can get rAF throttled hard, which froze sim time; the
-// interval catches up to real time in bursts (capped so a long stall can't hang)
+// ---------------- main loop (wall-clock interval; rAF renders only) ----------------
 let lastWall=performance.now(), accum=0;
-const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 setInterval(()=>{
   const now=performance.now();
-  accum+=Math.min(3000,(now-lastWall))*speed; lastWall=now;
+  accum+=Math.min(3000,now-lastWall)*speed; lastWall=now;
   let steps=0;
-  while(accum>=DT*1000 && steps<600){ accum-=DT*1000; simStep(); ++steps; }
-  if(steps>=600) accum=0;  // dropped time after a long stall — stay real-time
+  while(accum>=DT*1000&&steps<1200){ accum-=DT*1000; simStep(); ++steps; }
+  if(steps>=1200) accum=0;
 },16);
 function frame(){
   drawScene();
   const estC=css("--s-est"),truC=css("--s-true");
-  drawChart("ch_a",bufA,[estC,truC],[false,true],{band:[0.05,5]});
-  drawChart("ch_g",bufG,[estC,truC,estC,truC],[false,true,false,true]);
-  drawChart("ch_v",bufV,[estC],[false],{zeroFloor:true});
+  drawChart("ch_res",bufR,[estC],[false],{zeroFloor:true});
+  drawChart("ch_a",bufA,[estC,truC],[false,true]);
+  drawChart("ch_d",bufD,[estC],[false],{zeroFloor:true});
   $("m_cyc").textContent=M.cyc;
   $("m_ev").textContent=M.ev;
   $("m_halt").textContent=M.halts;
   $("m_t").innerHTML=Math.floor(M.t)+`<span class="un"> s</span>`;
-  $("m_err").innerHTML=(modelErr()*100).toFixed(1)+`<span class="un"> %</span>`;
+  $("m_err").innerHTML=ja.resEma.toFixed(2)+`<span class="un"> m/s²</span>`;
   const rt=M.rts.length?M.rts.reduce((a,b)=>a+b,0)/M.rts.length:null;
   $("m_rt").innerHTML=(rt?rt.toFixed(0):"—")+`<span class="un"> ms</span>`;
   requestAnimationFrame(frame);
 }
-randomizeScene();
-log("live lab started — one-shot program compiled from a single demonstration","ok");
-if(reduced) log("reduced-motion preference detected — use SPEED to step slowly","");
+scatterObjects();
+refreshObjUI();
+refreshZoneUI();
+log("lab started — the arm will learn its own body before working","ok");
 requestAnimationFrame(frame);
 })();
 </script>
