@@ -13,7 +13,7 @@ endif()
 
 enable_testing()
 
-foreach(t test_philox test_se3 test_l1_sim test_l2_sim test_vsa)
+foreach(t test_philox test_se3 test_l1_sim test_l2_sim test_vsa test_l4_demo)
   add_executable(${t} tests/${t}.cpp)
   target_include_directories(${t} PRIVATE include)
   add_test(NAME ${t} COMMAND ${t})
