@@ -27,6 +27,8 @@ class DynamicWorld : public KinematicWorld {
   double gain = 1.0;                 // actuator effectiveness (unknown to controller)
   double drag = 0.5;                 // viscous, N per m/s
   Vec3 gravity{0, 0, -9.81};
+  Vec3 wind{0, 0, 0};                // constant disturbance accel — absorbed by the
+                                     // controller's gravity-bias estimate g_hat
 
   double total_mass() const {
     return base_mass + (grasped >= 0 ? obj_mass[grasped] : 0.0);
@@ -36,7 +38,7 @@ class DynamicWorld : public KinematicWorld {
   // F: commanded force, world frame; omega: commanded body angular velocity
   void step_dyn(const Vec3& F, const Vec3& omega, double dt) {
     double m = total_mass();
-    Vec3 a = add(add(scale(F, gain / m), gravity), scale(vel, -drag / m));
+    Vec3 a = add(add(add(scale(F, gain / m), gravity), wind), scale(vel, -drag / m));
     vel = add(vel, scale(a, dt));
     ee.p = add(ee.p, scale(vel, dt));
     ee.R = matmul(ee.R, so3_exp(scale(omega, dt)));
@@ -71,8 +73,11 @@ struct AdaptiveCtl {
   int pinned = 0;
   // innovation-breach covariance reset (§4-L1): a residual far beyond the running
   // scale means the PLANT changed — re-open the covariance so adaptation is fast
-  // again instead of crawling out of a collapsed P
-  double reset_thresh = 0.5;  // m/s^2
+  // again instead of crawling out of a collapsed P. The threshold is NOISE-SCALED:
+  // a fixed threshold either misses changes (too high) or reset-storms under
+  // measurement noise (too low); 8x the residual EMA tracks the actual noise floor.
+  double reset_floor = 0.3;   // m/s^2, minimum threshold
+  double res_ema = 0.2;       // running |residual| scale
   int reset_cooldown = 0;
 
   void init(double p0 = 50.0) {
@@ -100,10 +105,12 @@ struct AdaptiveCtl {
                        -vv[i]};
       double pred = 0;
       for (int j = 0; j < 5; ++j) pred += th[j] * phi[j];
-      if (std::fabs(av[i] - pred) > reset_thresh && reset_cooldown == 0) {
+      double err = std::fabs(av[i] - pred);
+      if (err > std::fmax(reset_floor, 8.0 * res_ema) && reset_cooldown == 0) {
         init();
         reset_cooldown = 25;
       }
+      res_ema = 0.995 * res_ema + 0.005 * err;
       rls_row(av[i], phi);
     }
     if (th[0] < alpha_min || th[0] > alpha_max) ++pinned; else pinned = 0;
@@ -127,6 +134,9 @@ struct DynConfig {
   // have F ~ const (gravity comp) and alpha/g become unidentifiable (the babbling
   // prior of L1, carried into execution); fades out near the target
   double dither = 0.6;
+  double vel_noise = 0.0;    // velocity measurement noise sigma (m/s); the identifier
+                             // sees differentiated noise on accel — the EMA gate absorbs it
+  uint64_t noise_seed = 12345;
   int seg_timeout = 12000, hold_persist = 40, pin_limit = 300, trace_every = 4;
 };
 
@@ -147,6 +157,14 @@ inline DynResult l7_execute_dynamic(const TaskProgram& P0, DynamicWorld& W, Ledg
   AdaptiveCtl ctl;
   ctl.init();
   TaskProgram P = P0;
+  Rng nrng(cfg.noise_seed);
+  auto gauss = [&]() {
+    double u1 = nrng.u01(), u2 = nrng.u01();
+    return std::sqrt(-2.0 * std::log(u1)) * std::cos(6.283185307179586 * u2);
+  };
+  auto v_meas = [&]() {
+    return add(W.vel, scale(Vec3{gauss(), gauss(), gauss()}, cfg.vel_noise));
+  };
 
   auto trace_row = [&](int seg, double verr, double rho) {
     if (R.ticks % cfg.trace_every) return;
@@ -228,17 +246,20 @@ inline DynResult l7_execute_dynamic(const TaskProgram& P0, DynamicWorld& W, Ledg
       double wn = norm(omega);
       if (wn > cfg.w_max) omega = scale(omega, cfg.w_max / wn);
 
-      Vec3 u = scale(add(v_des, scale(W.vel, -1.0)), cfg.kv);
+      // the controller sees only the MEASURED velocity (noise per cfg.vel_noise)
+      Vec3 vm = v_meas();
+      Vec3 u = scale(add(v_des, scale(vm, -1.0)), cfg.kv);
       double ts = R.ticks * cfg.dt;
       double fade = std::fmin(1.0, d / 0.1);  // excitation off within 10 cm of target
       u = add(u, scale(Vec3{std::sin(3.1 * ts), std::sin(4.3 * ts + 1.0),
                             std::sin(5.7 * ts + 2.0)},
                        cfg.dither * fade));
-      Vec3 F = ctl.force(u, W.vel);
+      Vec3 F = ctl.force(u, vm);
       Vec3 v_before = W.vel;
       W.step_dyn(F, omega, cfg.dt);
-      Vec3 a_meas = scale(add(W.vel, scale(v_before, -1.0)), 1.0 / cfg.dt);
-      ctl.observe(a_meas, F, v_before);
+      Vec3 vm_new = v_meas();
+      Vec3 a_meas = scale(add(vm_new, scale(vm, -1.0)), 1.0 / cfg.dt);
+      ctl.observe(a_meas, F, vm);
 
       trace_row(static_cast<int>(s), norm(add(v_des, scale(v_before, -1.0))), rho);
       ++R.ticks;

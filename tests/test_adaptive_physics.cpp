@@ -53,6 +53,10 @@ int main(int argc, char** argv) {
       W.gain = 0.6;
       evA.push_back({t, "actuator gain \\u2192 60%"});
     }
+    if (t == 650) {
+      W.wind = {2.0, -1.0, 0};  // constant disturbance: absorbed into g_hat
+      evA.push_back({t, "wind 2.2 m/s\\u00b2 side-load"});
+    }
   };
   int grasp_tick_A = -1;
   auto eventsA_wrap = [&](int t, DynamicWorld& W) {
@@ -62,7 +66,9 @@ int main(int argc, char** argv) {
     }
     eventsA(t, W);
   };
-  DynResult rA = l7_execute_dynamic(crA.program, WA, LA, eventsA_wrap);
+  DynConfig cfgA;
+  cfgA.vel_noise = 0.002;  // real sensors are noisy; the EMA-scaled gate must cope
+  DynResult rA = l7_execute_dynamic(crA.program, WA, LA, eventsA_wrap, cfgA);
   std::printf("run A: status=%d ticks=%d (%.1f s sim)\n", int(rA.status), rA.ticks,
               rA.ticks * 0.005);
   assert(rA.status == ExecResult::Success);
