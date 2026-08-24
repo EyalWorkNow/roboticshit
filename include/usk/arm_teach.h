@@ -21,7 +21,9 @@ struct TeachRecorder {
     d.obj.resize(5);  // 4 objects + platform as frame 6
     for (int k = 0; k < 4; ++k) d.contact_frames.push_back({FRAME_EE, 2 + k});  // grip
     for (int k = 0; k < 4; ++k) d.contact_frames.push_back({2 + k, 6});         // on platform
-    d.contact_frames.push_back({3, 2});                                          // obj1 on obj0
+    for (int i = 0; i < 4; ++i)                                                  // i stacked on j
+      for (int j = 0; j < 4; ++j)
+        if (i != j) d.contact_frames.push_back({2 + i, 2 + j});
   }
 
   static bool touch_platform(const ArmLab& L, int k) {
@@ -43,7 +45,13 @@ struct TeachRecorder {
     if (held >= 0) m |= 1u << held;
     for (int k = 0; k < 4; ++k)
       if (touch_platform(L, k)) m |= 1u << (4 + k);
-    if (touch_stack(L, 1, 0)) m |= 1u << 8;
+    int bit = 8;
+    for (int i = 0; i < 4; ++i)
+      for (int j = 0; j < 4; ++j) {
+        if (i == j) continue;
+        if (touch_stack(L, i, j)) m |= 1u << bit;
+        ++bit;
+      }
     d.contacts.push_back(m);
   }
 };

@@ -172,6 +172,19 @@
   </div>
 
   <div class="panel console" id="p_console">
+    <details class="sec" open data-sec="teach">
+      <summary>Teach — one-shot task acquisition</summary>
+      <div class="btnrow">
+        <button class="fbtn primary" id="teach">🎓 START TEACHING</button>
+        <button class="fbtn" id="teachend" disabled>END &amp; COMPILE</button>
+        <button class="fbtn" id="teachstop" disabled>STOP TAUGHT TASK</button>
+      </div>
+      <div class="hint">move the mouse in the arena to drag the ghost hand ·
+      click (or Space) toggles the gripper · demonstrate ONCE — the pipeline
+      (segmentation → frame selection → facts → program) does the rest, and the
+      arm repeats it on re-randomized scenes</div>
+    </details>
+
     <details class="sec" open data-sec="physics">
       <summary>Arena physics</summary>
       <div class="slider"><label for="s_gmag">gravity</label><input type="range" id="s_gmag" min="1" max="16" step="0.1" value="9.81"><output id="o_gmag">9.8 m/s²</output></div>
@@ -557,6 +570,111 @@ const cal = {
 };
 cal.init();
 
+// ---------------- teach mode: record a dragged demonstration ----------------
+// planar port of usk/arm_teach.h; pairs: 0-3 grip(EE,obj k), 4-7 (obj k, platform),
+// 8..19 ordered stack pairs (obj i on obj j)
+const PAIRS=[];
+for(let k=0;k<4;++k) PAIRS.push([1,2+k]);
+for(let k=0;k<4;++k) PAIRS.push([2+k,6]);
+for(let i=0;i<4;++i) for(let j=0;j<4;++j) if(i!==j) PAIRS.push([2+i,2+j]);
+const teach={on:false, hand:[0,0.6], held:-1, d:null};
+function framePosOf(f){
+  if(f===0) return [0,0];
+  if(f===1) return fk(arm.q).p[3];
+  if(f>=2&&f<=5) return objs[f-2].p;
+  return [platform.x, platform.h];
+}
+function touchPlatform(k){
+  const o=objs[k];
+  return Math.abs(o.p[0]-platform.x)<platform.w/2 && Math.abs(o.p[1]-(platform.h+o.size/2))<0.04;
+}
+function touchStack(i,j){
+  const a=objs[i],b=objs[j];
+  return Math.abs(a.p[0]-b.p[0])<0.08 && Math.abs(a.p[1]-(b.p[1]+b.size/2+a.size/2))<0.04;
+}
+function contactMaskNow(held){
+  let m=0;
+  if(held>=0) m|=1<<held;
+  for(let k=0;k<4;++k) if(touchPlatform(k)) m|=1<<(4+k);
+  let bit=8;
+  for(let i=0;i<4;++i) for(let j=0;j<4;++j){ if(i===j) continue;
+    if(touchStack(i,j)) m|=1<<bit; ++bit; }
+  return m;
+}
+function teachRecordTick(){
+  const d=teach.d;
+  d.ee.push([...teach.hand]);
+  for(let f=2;f<=5;++f) d.fr[f].push([...objs[f-2].p]);
+  d.fr[6].push([platform.x,platform.h]);
+  d.contacts.push(contactMaskNow(teach.held));
+}
+// planar L4: segmentation + terminal invariants with sibling ambiguity
+function teachPipeline(d){
+  const T=d.ee.length, DTS=0.01, tol=0.004;
+  const anchors=[0,T];
+  for(let t=1;t<T;++t) if(d.contacts[t]!==d.contacts[t-1]) anchors.push(t);
+  const speedCuts=[]; let armd=false;
+  for(let t=1;t<T;++t){
+    const sp=Math.hypot(d.ee[t][0]-d.ee[t-1][0],d.ee[t][1]-d.ee[t-1][1])/DTS;
+    if(sp>0.05) armd=true;
+    if(armd&&sp<0.01){ speedCuts.push(t); armd=false; }
+  }
+  const kept=[...new Set(anchors)];
+  for(const c of speedCuts) if(!kept.some(a=>Math.abs(c-a)<25)) kept.push(c);
+  kept.sort((a,b)=>a-b);
+  const segs=[];
+  for(let i=0;i+1<kept.length;++i){
+    const t0=kept[i],t1=kept[i+1];
+    const standing=d.contacts[t1-1];
+    const made=t1<T?(d.contacts[t1]&~standing):0;
+    segs.push({t0,t1,end:made||standing,made});
+  }
+  const pose=(f,t)=>f===0?[0,0]:f===1?d.ee[t]:d.fr[f][t];
+  const maxDev=(fa,fb,t0,t1)=>{
+    const e=[pose(fa,t1-1)[0]-pose(fb,t1-1)[0],pose(fa,t1-1)[1]-pose(fb,t1-1)[1]];
+    let dv=0;
+    for(let t=t0;t<t1;++t){
+      const r=[pose(fa,t)[0]-pose(fb,t)[0],pose(fa,t)[1]-pose(fb,t)[1]];
+      dv=Math.max(dv,Math.hypot(r[0]-e[0],r[1]-e[1]));
+    }
+    return dv;
+  };
+  const prog={segs:[]};
+  for(let si=0;si<segs.length;++si){
+    const S=segs[si];
+    const pref=[];
+    for(let b=0;b<PAIRS.length;++b) if(S.end&(1<<b)){
+      const [fa,fb]=PAIRS[b];
+      const other=(fa===1||maxDev(fa,1,S.t0,S.t1)<tol)?fb:fa;
+      pref.push(other);
+    }
+    pref.push(2,3,4,5,6,0);
+    const cand=[...new Set(pref)].filter(f=>f!==1);
+    const primary=cand[0];
+    const pe=pose(1,S.t1-1), pp=pose(primary,S.t1-1);
+    const inv={frame:primary, value:[pe[0]-pp[0],pe[1]-pp[1]], siblings:[], seg:si,
+               mask:S.made, grip:0};
+    for(let ci=1;ci<cand.length;++ci)
+      if(maxDev(cand[ci],primary,S.t0,S.t1)<0.003){
+        const ps=pose(cand[ci],S.t1-1);
+        inv.siblings.push({frame:cand[ci], value:[pe[0]-ps[0],pe[1]-ps[1]]});
+      }
+    for(let b=0;b<PAIRS.length;++b) if(S.made&(1<<b)){
+      const [fa,fb]=PAIRS[b];
+      if(fa===1||fb===1) inv.grip=1;
+      else if(inv.grip!==1) inv.grip=2;
+    }
+    prog.segs.push(inv);
+  }
+  return prog;
+}
+function contactActiveLive(bit){
+  const [fa,fb]=PAIRS[bit];
+  if(fa===1||fb===1){ const k=(fa===1?fb:fa)-2; return ex.grasped===k; }
+  if(fa===6||fb===6){ const k=(fa===6?fb:fa)-2; return touchPlatform(k); }
+  return touchStack(fa-2,fb-2);
+}
+
 // ---------------- executive ----------------
 const M={cyc:0,ev:0,halts:0,rts:[],t:0};
 const ex={mode:'CAL', calT:0, calQ0:[...arm.q], obj:0, phase:'REACH', segT:0, retried:0,
@@ -576,8 +694,47 @@ function checkReadapt(){
     pendingEvent=null;
   }
 }
+function progTargetPos(){
+  const S=ex.prog.segs[ex.progSeg];
+  const fp=framePosOf(S.frame);
+  const tg=[fp[0]+S.value[0], Math.max(0.02, fp[1]+S.value[1]-ex.press)];
+  const eep=fk(arm.q).p[3];
+  for(const ob of obstacles){
+    const hd=Math.max(0, ob.x-tg[0], tg[0]-(ob.x+ob.w));
+    if(hd<0.25 && ob.z+ob.h>tg[1]-0.05){
+      if(Math.abs(eep[0]-tg[0])<0.12 && eep[1]>tg[1]+0.12) ex.staged=true;
+      if(!ex.staged) return [tg[0], Math.max(tg[1]+0.35, ob.z+ob.h+0.18)];
+    }
+  }
+  return tg;
+}
+function progAdvance(){
+  ex.progSeg++; ex.press=0; ex.staged=false; ex.forked=false;
+  ex.segT=0; ex.retried=0; ex.best=1e9; ex.stall=0; ex.ix=ex.iz=0;
+  if(ex.progSeg>=ex.prog.segs.length){
+    ex.progRuns=(ex.progRuns||0)+1; M.cyc++;
+    log(`✓ taught task completed (run ${ex.progRuns}) — re-randomizing scene`,"ok");
+    scatterObjects(); ex.progSeg=0;
+  }
+}
+function progTryFork(){
+  const S=ex.prog.segs[ex.progSeg];
+  for(const sib of S.siblings){
+    const fp=framePosOf(sib.frame);
+    const tg=[fp[0]+sib.value[0], fp[1]+sib.value[1]];
+    if(Math.hypot(tg[0]-arm.base[0],tg[1]-arm.base[1])<0.95 && tg[1]>0.02 && Math.abs(tg[0])<1.05){
+      S.frame=sib.frame; S.value=sib.value; S.siblings=S.siblings.filter(x=>x!==sib);
+      ex.forked=true; M.ev++;
+      log(`single-demo ambiguity resolved: retargeted to ${sib.frame===0?'world':sib.frame===6?'platform':objs[sib.frame-2].name} frame (ledger fork)`,"ev");
+      ex.segT=0; ex.best=1e9; ex.stall=0; ex.staged=false;
+      return true;
+    }
+  }
+  return false;
+}
 function targetPos(){
   if(ex.phase==='WEIGH') return ex.weighTgt;
+  if(ex.prog) return progTargetPos();
   let tg;
   if(ex.phase==='REACH'){ const o=objs[ex.obj]; tg=[o.p[0], o.p[1]+0.02]; }
   else if(ex.phase==='CARRY') tg=[platform.x, platform.h+objs[ex.obj].size+0.06];
@@ -637,6 +794,28 @@ function simStep(){
   M.t+=DT;
   for(const o of objs) objStep(o,DT);
   if(halted) return;
+  if(teach.on){
+    // scripted-plan support (validation harness / recorded replays): entries
+    // {mv:[x,z],dur:s} | {grip:1} | {end:1}, consumed on SIM time (immune to
+    // background-tab timer throttling)
+    const plan=window.__teachPlan;
+    if(plan&&plan.length){
+      const P=plan[0];
+      if(P.grip){ teachToggleGrip(); plan.shift(); }
+      else if(P.end){ plan.shift(); document.getElementById('teachend').click(); return; }
+      else{
+        if(P._t===undefined){ P._t=0; P._from=[...teach.hand]; }
+        P._t+=DT;
+        const tau=Math.min(1,P._t/P.dur), s2=tau*tau*tau*(10-15*tau+6*tau*tau);
+        teach.hand=[P._from[0]+(P.mv[0]-P._from[0])*s2, P._from[1]+(P.mv[1]-P._from[1])*s2];
+        if(tau>=1) plan.shift();
+      }
+    }
+    if(teach.held>=0){ const o=objs[teach.held]; o.p=[teach.hand[0],teach.hand[1]-0.02]; }
+    teach.acc=(teach.acc||0)+DT;
+    while(teach.acc>=0.01){ teach.acc-=0.01; teachRecordTick(); }
+    return;
+  }
   chaosTick();
 
   const noisyQd=arm.qd.map(v=>v+env.noise*gauss());
@@ -674,9 +853,10 @@ function simStep(){
       let bj=0, bl=0;
       for(let j=0;j<3;++j){ const lv=Math.abs(ee[0]-jp[j][0]); if(lv>bl){bl=lv;bj=j;} }
       const mhat=Math.abs(tffPost[bj]-ex.tffPre[bj])/(env.gmag*Math.max(bl,0.12));
-      const o=objs[ex.obj];
+      const o=objs[ex.grasped>=0?ex.grasped:ex.obj];
       log(`weighed the ${o.name}: ≈${mhat.toFixed(1)} kg (true ${o.mass.toFixed(1)} kg) — model retrained, carrying`,"ok");
-      ex.phase='CARRY'; ex.segT=0; ex.best=1e9; ex.stall=0;
+      if(ex.progWeigh){ ex.progWeigh=false; ex.phase='REACH'; progAdvance(); }
+      else { ex.phase='CARRY'; ex.segT=0; ex.best=1e9; ex.stall=0; }
     }
   }
   const tgt=targetPos();
@@ -687,7 +867,43 @@ function simStep(){
   ex.segT+=DT;
 
   // terminal
-  if(ex.phase!=='WEIGH'&&dist<0.045&&spd<0.35){
+  if(ex.prog&&ex.phase!=='WEIGH'&&dist<0.045&&spd<0.35){
+    const S=ex.prog.segs[ex.progSeg];
+    if(S.grip===1&&ex.grasped<0){
+      let k=-1;
+      for(let b=0;b<PAIRS.length;++b) if(S.mask&(1<<b)){
+        const [fa,fb]=PAIRS[b];
+        if(fa===1||fb===1){ k=(fa===1?fb:fa)-2; break; }
+      }
+      if(k>=0&&Math.hypot(ee[0]-objs[k].p[0],ee[1]-objs[k].p[1])<0.12){
+        ex.grasped=k; objs[k].state='held'; arm.payload=objs[k].mass;
+        ex.tffPre=ja.gravFF(phi);
+        ja.init(); ja.resEma=Math.max(ja.resEma,0.8);
+        ex.weighT=0; ex.weighTgt=[ee[0],ee[1]+0.04];
+        log(`grasped the ${objs[k].name} (taught) — weighing…`,"ok");
+        noteEvent("grasp: payload attached (causal reset)");
+        ex.phase='WEIGH'; ex.progWeigh=true;
+        return;
+      }
+    } else {
+      let missing=false;
+      for(let b=0;b<PAIRS.length;++b)
+        if((S.mask&(1<<b))&&!contactActiveLive(b)){ missing=true; break; }
+      if(missing){ ex.press=Math.min(ex.press+0.0008,0.08); }
+      else {
+        if(S.grip===2&&ex.grasped>=0){
+          const o=objs[ex.grasped];
+          o.state='free'; o.p=[ee[0],ee[1]-0.02]; o.v=[0,0];
+          ex.grasped=-1; arm.payload=0;
+          ja.init(); ja.resEma=Math.max(ja.resEma,0.6);
+          log("released (taught placement)","ok");
+        }
+        progAdvance();
+        return;
+      }
+    }
+  }
+  else if(ex.phase!=='WEIGH'&&dist<0.045&&spd<0.35){
     if(ex.phase==='REACH'){
       const o=objs[ex.obj];
       if(Math.hypot(ee[0]-o.p[0],ee[1]-o.p[1])<0.11){
@@ -718,6 +934,8 @@ function simStep(){
     ex.segT=0; ex.retried=0; ex.best=1e9; ex.stall=0; ex.ix=ex.iz=0; ex.staged=false;
     return;
   }
+  const tgtUnreach=ex.prog&&(Math.hypot(tgt[0]-arm.base[0],tgt[1]-arm.base[1])>0.98||tgt[1]<0||Math.abs(tgt[0])>1.1);
+  if(ex.prog&&!ex.forked&&(tgtUnreach||ex.segT>14)&&progTryFork()) return;
   if(ex.segT>14){
     if(ex.retried<1){ ex.retried++; ex.segT=0; ja.init(); log("segment timeout — covariance reset, one retry","bad"); }
     else { doHalt("segment unreachable twice under current physics — outside the declared workspace/physics envelope"); return; }
@@ -867,8 +1085,59 @@ $("chaos").onclick=e=>{ chaosOn=!chaosOn; e.target.setAttribute("aria-pressed",c
   log(chaosOn?"CHAOS engaged — randomized physics/zones every 2.5–4.5 s":"CHAOS off",chaosOn?"ev":""); };
 $("chaosfail").onclick=e=>{ chaosFail=!chaosFail; e.target.setAttribute("aria-pressed",chaosFail); };
 let speed=1;
-$("spd").onclick=e=>{ speed=speed===1?2:speed===2?4:1; e.target.textContent="SPEED "+speed+"×"; };
+$("spd").onclick=e=>{ speed=speed===1?2:speed===2?4:speed===4?8:speed===8?16:1; e.target.textContent="SPEED "+speed+"×"; };
 
+// teach-mode wiring
+function chipLive(t){ $("chip").className="livechip"; $("chip").textContent=t||"● LIVE · WORKING"; }
+function teachToggleGrip(){
+  if(teach.held>=0){ objs[teach.held].state='free'; teach.held=-1; log("(teach) released",""); }
+  else{
+    let bk=-1,bd=0.13;
+    for(let k=0;k<4;++k){
+      const d=Math.hypot(objs[k].p[0]-teach.hand[0],objs[k].p[1]-teach.hand[1]);
+      if(d<bd){bd=d;bk=k;}
+    }
+    if(bk>=0){ teach.held=bk; objs[bk].state='held'; log(`(teach) grasped the ${objs[bk].name}`,""); }
+  }
+}
+$("teach").onclick=()=>{
+  if(halted){ log("resume from the halt first","bad"); return; }
+  if(ex.mode==='CAL'){ log("wait for self-calibration to finish","bad"); return; }
+  teach.on=true; teach.held=-1; teach.acc=0;
+  teach.hand=[...fk(arm.q).p[3]];
+  teach.d={ee:[],fr:{2:[],3:[],4:[],5:[],6:[]},contacts:[]};
+  if(ex.grasped>=0){ objs[ex.grasped].state='free'; ex.grasped=-1; arm.payload=0; }
+  ex.prog=null;
+  $("teachend").disabled=false; $("teach").disabled=true; $("teachstop").disabled=true;
+  $("chip").className="livechip cal"; $("chip").textContent="◌ TEACHING · demonstrate once";
+  log("teach mode: move the mouse to drag the ghost hand; click / Space toggles the gripper","ev");
+};
+$("teachend").onclick=()=>{
+  teach.on=false;
+  if(teach.held>=0){ objs[teach.held].state='free'; teach.held=-1; }
+  $("teachend").disabled=true; $("teach").disabled=false;
+  if(!teach.d||teach.d.ee.length<80){ log("demonstration too short — nothing compiled","bad"); chipLive(); return; }
+  const prog=teachPipeline(teach.d);
+  const grips=prog.segs.filter(x=>x.grip===1).length;
+  if(prog.segs.length<2||grips<1){
+    log("compile refused: no usable segments / no grasp demonstrated","bad"); chipLive(); return;
+  }
+  log(`one demonstration compiled: ${prog.segs.length} segments, ${grips} grasp(s) — executing on re-randomized scenes`,"ok");
+  ex.prog=prog; ex.progSeg=0; ex.progRuns=0; ex.press=0; ex.forked=false; ex.progWeigh=false;
+  ex.segT=0; ex.retried=0; ex.best=1e9; ex.stall=0; ex.staged=false; ex.ix=ex.iz=0;
+  scatterObjects();   // execute at NOVEL poses from the very first run
+  $("teachstop").disabled=false;
+  chipLive("● EXECUTING TAUGHT TASK");
+};
+$("teachstop").onclick=()=>{
+  ex.prog=null; $("teachstop").disabled=true;
+  if(ex.grasped>=0){ objs[ex.grasped].state='free'; ex.grasped=-1; arm.payload=0; }
+  nextObject(); chipLive();
+  log("taught task stopped — resuming built-in delivery cycle","");
+};
+addEventListener("keydown",e=>{
+  if(teach.on&&e.code==="Space"){ e.preventDefault(); teachToggleGrip(); }
+});
 // zones UI
 function addZone(type,x,w,quiet){
   if(zones.length>=4){ log("zone limit (4) reached","bad"); return; }
@@ -1116,10 +1385,26 @@ function drawScene(){
     cx.setLineDash([6,6]); cx.strokeStyle=faint; cx.lineWidth=2;
     cx.strokeRect(SX(tg[0])-18,SZ(tg[1])-18,36,36); cx.setLineDash([]);
   }
+  // ghost hand (teach mode)
+  if(teach.on){
+    const hx=SX(teach.hand[0]), hz=SZ(teach.hand[1]);
+    const open=teach.held<0?14:4;
+    cx.strokeStyle=tru; cx.lineWidth=4; cx.setLineDash([5,5]);
+    cx.beginPath(); cx.moveTo(hx-30,hz); cx.lineTo(hx+30,hz); cx.moveTo(hx,hz-30); cx.lineTo(hx,hz+30); cx.stroke();
+    cx.setLineDash([]);
+    cx.beginPath(); cx.moveTo(hx-8-open,hz+16); cx.lineTo(hx-8-open,hz+2); cx.lineTo(hx+8+open,hz+2);
+    cx.lineTo(hx+8+open,hz+16); cx.stroke();
+    if(teach.held>=0){
+      const o=objs[teach.held], sz=o.size/(view.x1-view.x0)*cv.width;
+      cx.fillStyle=tru; cx.fillRect(hx-sz,hz+10,2*sz,2*sz);
+    }
+  }
   // HUD
   cx.fillStyle=ink; cx.font="600 24px 'Chakra Petch',monospace";
-  cx.fillText(ex.mode==='CAL'?"SELF-CALIBRATION · learning body":
-    (ex.phase==='WEIGH'?"WEIGHING · "+objs[ex.obj].name:
+  cx.fillText(teach.on?"TEACHING · demonstrate the task":
+    ex.mode==='CAL'?"SELF-CALIBRATION · learning body":
+    ex.prog?("TAUGHT TASK · seg "+(ex.progSeg+1)+"/"+ex.prog.segs.length+" · run "+((ex.progRuns||0)+1)):
+    (ex.phase==='WEIGH'?"WEIGHING · "+objs[ex.grasped>=0?ex.grasped:ex.obj].name:
      ex.phase+" · "+objs[ex.obj].name+(ex.grasped>=0?" (held)":"")),16,36);
   cx.fillStyle=muted; cx.font="500 17px 'IBM Plex Mono',monospace";
   cx.fillText("l̂ ["+cal.th.map(v=>v.toFixed(2)).join(" ")+"]  τ ["
@@ -1135,6 +1420,7 @@ function evtWorld(e){
 let drag=null;
 cv.style.cursor="grab";
 cv.addEventListener("pointerdown",e=>{
+  if(teach.on){ teachToggleGrip(); return; }
   const [wx,wz]=evtWorld(e);
   for(const o of objs)
     if(o.state!=='held'&&Math.hypot(o.p[0]-wx,o.p[1]-wz)<Math.max(o.size*1.8,0.08)){
@@ -1149,6 +1435,11 @@ cv.addEventListener("pointerdown",e=>{
   if(drag){ cv.setPointerCapture(e.pointerId); cv.style.cursor="grabbing"; }
 });
 cv.addEventListener("pointermove",e=>{
+  if(teach.on){
+    const [wx,wz]=evtWorld(e);
+    teach.hand=[Math.max(-1.1,Math.min(1.1,wx)),Math.max(0.03,Math.min(1.35,wz))];
+    return;
+  }
   if(!drag) return;
   const [wx,wz]=evtWorld(e);
   if(drag.t==='obj'){ drag.o.p=[Math.max(-1.15,Math.min(1.15,wx)),Math.max(drag.o.size/2,Math.min(1.3,wz))]; drag.o.v=[0,0]; }
@@ -1207,8 +1498,9 @@ setInterval(()=>{
   const now=performance.now();
   accum+=Math.min(3000,now-lastWall)*speed; lastWall=now;
   let steps=0;
-  while(accum>=DT*1000&&steps<1200){ accum-=DT*1000; simStep(); ++steps; }
-  if(steps>=1200) accum=0;
+  const cap=1200*speed;
+  while(accum>=DT*1000&&steps<cap){ accum-=DT*1000; simStep(); ++steps; }
+  if(steps>=cap) accum=0;
 },16);
 function frame(){
   drawScene();
@@ -1230,6 +1522,8 @@ refreshObjUI();
 refreshZoneUI();
 refreshObstUI();
 log("lab started — the arm will learn its own body before working","ok");
+// test/automation hook (read-mostly; used by the validation harness)
+window.__usk={objs,platform,zones,obstacles,teach,ex,arm,M,grip:teachToggleGrip};
 requestAnimationFrame(frame);
 })();
 </script>
