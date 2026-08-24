@@ -1,0 +1,335 @@
+#pragma once
+// 3D arena world + executive over Arm3D with the GLOBAL identifier (arm3d.h).
+// The browser 3D lab is a declared PORT of this file; test_arm3d_lab is the gate.
+//
+// Gripper model (declared grasp-QUALITY model, not per-finger contact): finger
+// count sets the capture radius and the slip limit — the max load acceleration
+// a held object can take before slipping out:
+//   a_slip = slip_base * (fingers/2) / max(mass, 0.3)
+// A heavy object moved aggressively SLIPS from a 2-finger gripper and is held
+// by a 4-finger one — measurable, honest, and gated below.
+#include <string>
+#include <vector>
+
+#include "usk/arm3d.h"
+
+namespace usk {
+
+struct Obj3 {
+  int shape;                 // 0 cube, 1 ball, 2 rod, 3 ring
+  double mass, size;
+  Vec3d p{0, 0, 0}, v{0, 0, 0};
+  enum State { Rest, Held, Free } state = Rest;
+  bool delivered = false;
+  double pending = 0;
+};
+struct Zone3 { int type; double x, y, r, s; };        // 0 well,1 wind(x),2 visc,3 slip
+struct Obst3 { double x, y, w, d, h; };               // axis-aligned box on the floor
+
+class Lab3D {
+ public:
+  Arm3D A;
+  GlobalDyn G;
+  std::vector<Obj3> objs;
+  std::vector<Zone3> zones;
+  std::vector<Obst3> obstacles;
+  struct { double x = 0.6, y = 0.4, r = 0.16, h = 0.16; } platform;
+  int fingers = 2;
+  double slip_base = 14.0;   // m/s^2 at 2 fingers per unit mass
+  double noise = 0.004;
+
+  int deliveries = 0, misses = 0, slips = 0, halts = 0;
+  double t = 0;
+  bool halted = false;
+  std::string halt_reason;
+  enum Mode { CAL, WORK } mode = CAL;
+  enum Phase { REACH, WEIGH, CARRY, RETREAT } phase = REACH;
+
+  explicit Lab3D(uint64_t seed = 99) : rng_(seed) {
+    objs = {{0, 1.5, 0.055}, {1, 0.8, 0.05}, {2, 2.6, 0.10}, {3, 1.1, 0.055}};
+    scatter();
+    wire_field();
+    for (int i = 0; i < 3; ++i) calq0_[i] = A.pl.q[i];
+  }
+
+  Vec3d world_field(Vec3d p) const {
+    double gh = A.gmag * std::sin(A.tilt), gv = -A.gmag * std::cos(A.tilt);
+    Vec3d f{gh * std::cos(A.tilt_az) + A.wind.x, gh * std::sin(A.tilt_az) + A.wind.y,
+            gv + A.wind.z};
+    for (const auto& z : zones) {
+      if (std::hypot(p.x - z.x, p.y - z.y) > z.r) continue;
+      if (z.type == 0) f.z -= z.s;
+      else if (z.type == 1) f.x += z.s;
+    }
+    return f;
+  }
+  void wire_field() {
+    // in-plane sampling converts through the current yaw to world coordinates
+    A.pl.field = [this](Vec2 pp) {
+      Vec3d w{pp.x * std::cos(A.q0), pp.x * std::sin(A.q0), pp.z};
+      Vec3d f = world_field(w);
+      return Vec2{f.x * std::cos(A.q0) + f.y * std::sin(A.q0), f.z};
+    };
+  }
+  bool slip_at(double x, double y) const {
+    for (const auto& z : zones)
+      if (z.type == 3 && std::hypot(x - z.x, y - z.y) <= z.r) return true;
+    return false;
+  }
+  double visc_mult(Vec3d p) const {
+    double m = 1;
+    for (const auto& z : zones)
+      if (z.type == 2 && std::hypot(p.x - z.x, p.y - z.y) <= z.r) m += z.s;
+    return m;
+  }
+
+  void scatter() {
+    double az = rng_.uniform(0, 6.283);
+    double pr = rng_.uniform(0.5, 0.8);
+    platform.x = pr * std::cos(az); platform.y = pr * std::sin(az);
+    for (auto& o : objs) {
+      double a, r;
+      bool clash;
+      do {
+        a = rng_.uniform(0, 6.283); r = rng_.uniform(0.35, 0.9);
+        clash = std::hypot(r * std::cos(a) - platform.x, r * std::sin(a) - platform.y) < 0.3;
+        for (const auto& q : objs)
+          if (&q != &o && std::hypot(q.p.x - r * std::cos(a), q.p.y - r * std::sin(a)) < 0.18)
+            clash = true;
+      } while (clash);
+      o.p = {r * std::cos(a), r * std::sin(a), o.size / 2};
+      o.v = {0, 0, 0}; o.state = Obj3::Rest; o.delivered = false;
+    }
+  }
+
+  double capture_radius() const { return fingers == 4 ? 0.14 : 0.10; }
+  double slip_limit(double mass) const {
+    return slip_base * (fingers / 2.0) / std::fmax(mass, 0.3);
+  }
+
+  void resume() {
+    halted = false;
+    // an operator resume DECLARES the plant changed: the collapse-era parameters
+    // are correct for the broken plant (theta absorbed 1/gain) and catastrophically
+    // wrong for the repaired one — zero them and re-identify with a short babble
+    for (int r = 0; r < 3; ++r)
+      for (int i = 0; i < GlobalDyn::P; ++i) G.th[r][i] = 0;
+    G.init(); G.resEma = 2.0; G.pinned = 0; 
+    iw_[0] = iw_[1] = iw_[2] = 0; iw0_ = 0; seg_t_ = 0; retried_ = 0;
+    grace_ = 500;
+    mode = CAL; cal_t_ = 3.5;      // short re-identification episode (~4.5 s)
+    for (int i = 0; i < 3; ++i) calq0_[i] = A.pl.q[i];
+  }
+
+  bool step(double dt) {
+    t += dt;
+    wire_field();
+    for (auto& o : objs) obj_step(o, dt);
+    housekeeping();
+    if (halted) return false;
+
+    Vec2 eep2 = A.pl.ee();
+    Vec3d eew = A.ee_world();
+    double phi[3]; Vec2 p4[4];
+    A.pl.fk(A.pl.q, p4, phi);
+
+    if (mode == CAL) {
+      cal_t_ += dt;
+      const double Kp[3] = {120, 55, 12}, Kd[3] = {16, 7, 1.6};
+      double tau[3], qdb[3];
+      for (int j = 0; j < 3; ++j) {
+        double qref = calq0_[j] + 0.55 * std::sin((1.1 + 0.4 * j) * cal_t_ + j);
+        tau[j] = Kp[j] * (qref - A.pl.q[j]) - Kd[j] * (A.pl.qd[j] + noise * gauss());
+        qdb[j] = A.pl.qd[j];
+      }
+      double tau0 = -6.0 * A.q0 - 3.0 * A.qd0 + 2.0 * std::sin(0.9 * cal_t_);
+      A.step(tau0, tau, dt);
+      double qdd[3];
+      for (int j = 0; j < 3; ++j) qdd[j] = (A.pl.qd[j] - qdb[j]) / dt;
+      G.observe(tau, A.pl.q, A.pl.qd, qdd, false, false);
+      if (cal_t_ > 8) { G.lens[0] = A.pl.L[0]; G.lens[1] = A.pl.L[1]; G.lens[2] = A.pl.L[2];
+        mode = WORK; next_object(); }
+      return true;
+    }
+
+    if (phase == WEIGH) {
+      weigh_t_ += dt;
+      if (weigh_t_ > 0.8) { phase = CARRY; seg_t_ = 0; best_ = 1e9; }
+    }
+
+    Vec3d tgt = target();
+    // decompose: yaw to target azimuth; in-plane (r,z) toward (r_t, z_t)
+    double az_t = std::atan2(tgt.y, tgt.x);
+    double r_t = std::hypot(tgt.x, tgt.y), z_t = tgt.z;
+    double az_err = std::atan2(std::sin(az_t - A.q0), std::cos(az_t - A.q0));
+    double er = r_t - eep2.x, ez = z_t - eep2.z;
+    double dist3 = std::hypot(eew.x - tgt.x, eew.y - tgt.y, eew.z - tgt.z);
+    double spd = std::hypot(A.pl.qd[0], A.pl.qd[1], A.pl.qd[2]) + std::fabs(A.qd0);
+    seg_t_ += dt;
+
+    if (phase != WEIGH && dist3 < 0.05 && spd < 0.4) { on_terminal(eew, phi); return true; }
+    if (seg_t_ > 16) {
+      if (retried_ < 1) { ++retried_; seg_t_ = 0; G.init(); }
+      else { do_halt("target unreachable twice under current physics"); return false; }
+    }
+
+    // yaw: PI on azimuth (slow, keeps identifier's quasi-static assumption)
+    double tau0 = 26.0 * az_err - 14.0 * A.qd0;
+    tau0 = std::fmax(-40.0, std::fmin(40.0, tau0));
+
+    // in-plane: braking profile + GLOBAL inverse-dynamics feedforward + PI trim
+    double dp = std::hypot(er, ez);
+    double vmag = std::fmin(0.9, 1.3 * std::sqrt(std::fmax(dp, 1e-9)));
+    double vr = vmag * er / std::fmax(dp, 1e-9), vz = vmag * ez / std::fmax(dp, 1e-9);
+    double J[6];
+    PlanarArm::jacobian(G.lens, A.pl.q, J);
+    double Aq = J[0]*J[0]+J[1]*J[1]+J[2]*J[2] + 0.01, B = J[0]*J[3]+J[1]*J[4]+J[2]*J[5],
+           C = J[3]*J[3]+J[4]*J[4]+J[5]*J[5] + 0.01, det = Aq * C - B * B;
+    double wx = (C * vr - B * vz) / det, wz2 = (-B * vr + Aq * vz) / det;
+    double qd_des[3], noisy[3];
+    for (int j = 0; j < 3; ++j) {
+      qd_des[j] = J[j] * wx + J[3 + j] * wz2;
+      noisy[j] = A.pl.qd[j] + noise * gauss();
+    }
+    double qdd_des[3], tau[3], qdb[3];
+    for (int j = 0; j < 3; ++j) qdd_des[j] = 9.0 * (qd_des[j] - noisy[j]);
+    G.feedforward(A.pl.q, A.pl.qd, qdd_des, tau);
+    for (int j = 0; j < 3; ++j) tau[j] = std::fmax(-60.0, std::fmin(60.0, tau[j]));
+    for (int j = 0; j < 3; ++j) {
+      iw_[j] = std::fmax(-30.0, std::fmin(30.0, iw_[j] + 10.0 * (qd_des[j] - noisy[j]) * dt));
+      tau[j] += 2.5 * (qd_des[j] - noisy[j]) + iw_[j];
+      qdb[j] = A.pl.qd[j];
+    }
+    double mx = std::fmax(std::fabs(tau[0]), std::fmax(std::fabs(tau[1]), std::fabs(tau[2])));
+    bool sat = mx > 80;
+    if (sat) for (int j = 0; j < 3; ++j) tau[j] *= 80 / mx;
+    double visc = visc_mult(eew);
+    A.pl.drag_mult = visc;
+    // the floor is solid for the EE (in-plane vertical penalty through J^T)
+    if (eep2.z < 0.03) {
+      double Fz = 600 * (0.03 - eep2.z);
+      for (int j = 0; j < 3; ++j)
+        tau[j] += J[3 + j] * Fz / std::fmax(A.pl.gain[j], 1e-6);
+      floor_cool_ = 200;
+    }
+    A.step(tau0, tau, dt);
+    // held object follows; SLIP CHECK: load accel vs the finger-count limit
+    if (grasped_ >= 0) {
+      auto& o = objs[grasped_];
+      Vec3d e2 = A.ee_world();
+      Vec3d g = world_field(e2);
+      // load acceleration = gravity reaction + EE acceleration (from joint accels)
+      double a_load = std::hypot(g.x, g.y, g.z);
+      double qdd_m[3];
+      for (int j = 0; j < 3; ++j) qdd_m[j] = (A.pl.qd[j] - qdb[j]) / dt;
+      double ar = J[0]*qdd_m[0]+J[1]*qdd_m[1]+J[2]*qdd_m[2];
+      double az2 = J[3]*qdd_m[0]+J[4]*qdd_m[1]+J[5]*qdd_m[2];
+      a_load += std::hypot(ar, az2);
+      if (a_load > slip_limit(o.mass)) {
+        o.state = Obj3::Free; o.p = e2; o.p.z -= 0.02; o.v = {0, 0, 0};
+        grasped_ = -1; A.pl.payload = 0; ++slips;
+        G.init(); G.resEma = std::fmax(G.resEma, 3.0);
+      } else {
+        o.p = e2; o.p.z -= 0.02;
+        o.v = {0, 0, 0};
+      }
+    }
+    double qdd_m[3];
+    for (int j = 0; j < 3; ++j) qdd_m[j] = (A.pl.qd[j] - qdb[j]) / dt;
+    if (grace_ > 0) --grace_;
+    if (floor_cool_ > 0) --floor_cool_;
+    bool exo = std::fabs(A.qd0) > 1.0 || visc > 1.05 || grace_ > 0 || floor_cool_ > 0;
+    G.observe(tau, A.pl.q, A.pl.qd, qdd_m, sat, exo);
+    if (G.pinned > 400) { do_halt("innovation unrecoverable — outside declared envelope"); return false; }
+    return true;
+  }
+
+  int grasped() const { return grasped_; }
+  int cur() const { return cur_; }
+  Phase ph() const { return phase; }
+
+ private:
+  Rng rng_;
+  double cal_t_ = 0, calq0_[3];
+  double iw_[3] = {0, 0, 0}, iw0_ = 0, best_ = 1e9, seg_t_ = 0, weigh_t_ = 0;
+  int retried_ = 0, grasped_ = -1, cur_ = 0, grace_ = 0, floor_cool_ = 0;
+
+  double gauss() {
+    double u1 = rng_.u01(), u2 = rng_.u01();
+    return std::sqrt(-2.0 * std::log(std::fmax(u1, 1e-12))) * std::cos(6.283185307 * u2);
+  }
+  Vec3d target() const {
+    if (phase == REACH) { const auto& o = objs[cur_]; return {o.p.x, o.p.y, o.p.z + 0.02}; }
+    if (phase == CARRY) return {platform.x, platform.y, platform.h + objs[cur_].size + 0.06};
+    return {-0.45 * platform.x / std::fmax(std::hypot(platform.x, platform.y), 0.1),
+            -0.45 * platform.y / std::fmax(std::hypot(platform.x, platform.y), 0.1), 0.75};
+  }
+  void on_terminal(Vec3d eew, const double phi[3]) {
+    (void)phi;
+    if (phase == REACH) {
+      auto& o = objs[cur_];
+      if (std::hypot(eew.x - o.p.x, eew.y - o.p.y, eew.z - o.p.z) < capture_radius()) {
+        grasped_ = cur_; o.state = Obj3::Held; A.pl.payload = o.mass;
+        G.init(); G.resEma = std::fmax(G.resEma, 3.0);   // causal reset
+        weigh_t_ = 0;
+        phase = WEIGH;
+      }
+    } else if (phase == CARRY) {
+      auto& o = objs[cur_];
+      o.state = Obj3::Free; o.p = eew; o.p.z -= 0.02; o.v = {0, 0, 0};
+      grasped_ = -1; A.pl.payload = 0;
+      o.delivered = true; o.pending = t + 1.2;
+      G.init(); G.resEma = std::fmax(G.resEma, 2.5);
+      phase = RETREAT;
+    } else { next_object(); return; }
+    seg_t_ = 0; retried_ = 0; best_ = 1e9;
+  }
+  void next_object() {
+    bool all = true;
+    for (const auto& o : objs) all = all && o.delivered;
+    if (all) scatter();
+    for (int i = 0; i < 4; ++i)
+      if (!objs[i].delivered) { cur_ = i; break; }
+    phase = REACH; seg_t_ = 0; retried_ = 0; best_ = 1e9;
+  }
+  void housekeeping() {
+    for (auto& o : objs) {
+      if (o.state == Obj3::Rest && std::hypot(o.p.x, o.p.y) > 1.0) {
+        double a = rng_.uniform(0, 6.283), r = rng_.uniform(0.35, 0.9);
+        o.p = {r * std::cos(a), r * std::sin(a), o.size / 2};
+        o.delivered = false;
+      }
+      if (o.pending > 0 && t > o.pending && o.state == Obj3::Rest) {
+        o.pending = 0;
+        bool on = std::hypot(o.p.x - platform.x, o.p.y - platform.y) < platform.r + 0.03 &&
+                  o.p.z > platform.h - 0.03;
+        if (on) ++deliveries;
+        else { o.delivered = false; ++misses; }
+      }
+    }
+  }
+  void obj_step(Obj3& o, double dt) {
+    if (o.state != Obj3::Free) return;
+    bool on_plat = std::hypot(o.p.x - platform.x, o.p.y - platform.y) < platform.r;
+    double floor_z = (on_plat ? platform.h : 0) + o.size / 2;
+    for (const auto& ob : obstacles)
+      if (o.p.x > ob.x && o.p.x < ob.x + ob.w && o.p.y > ob.y && o.p.y < ob.y + ob.d &&
+          o.p.z >= ob.h * 0.6)
+        floor_z = std::fmax(floor_z, ob.h + o.size / 2);
+    Vec3d g = world_field(o.p);
+    o.v.x += g.x * dt; o.v.y += g.y * dt; o.v.z += g.z * dt;
+    o.p.x += o.v.x * dt; o.p.y += o.v.y * dt; o.p.z += o.v.z * dt;
+    if (o.p.z <= floor_z) {
+      o.p.z = floor_z; o.v.z = 0;
+      bool slip = slip_at(o.p.x, o.p.y);
+      double mu = slip ? (o.shape == 1 ? 0.02 : 0.08) : (o.shape == 1 ? 0.3 : 3.0);
+      double dec = mu * std::fabs(g.z) * dt;
+      double vh = std::hypot(o.v.x, o.v.y);
+      if (vh <= dec) { o.v.x = o.v.y = 0; o.state = Obj3::Rest; }
+      else { o.v.x -= o.v.x / vh * dec; o.v.y -= o.v.y / vh * dec; }
+    }
+  }
+  void do_halt(const std::string& r) { halted = true; halt_reason = r; ++halts; }
+};
+
+}  // namespace usk
