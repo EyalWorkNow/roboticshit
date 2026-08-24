@@ -104,7 +104,9 @@ inline std::vector<uint64_t> l5_ingest(Ledger& L, const std::vector<Invariant>& 
     f.value = inv.value;
     f.tol = inv.tol;
     f.segment = inv.segment;
-    f.contact_mask = segs[inv.segment].contacts_at_end;
+    // grip semantics downstream come from contacts MADE at the boundary: standing
+    // contacts must not re-trigger grasp/release on every mid-carry segment
+    f.contact_mask = segs[inv.segment].contacts_made;
     f.episode = episode;
     ids.push_back(L.append(std::move(f)));
   }

@@ -71,6 +71,8 @@ inline CompileResult l6_compile(const Ledger& L, int episode,
       for (int b = 0; b < static_cast<int>(contact_frames.size()); ++b)
         if (S.contact_to_make & (1u << b)) {
           auto [fa, fb] = contact_frames[b];
+          // a grip pair (involving the EE) is never a release trigger
+          if (fa == FRAME_EE || fb == FRAME_EE) continue;
           if (fa == held || fb == held) S.grip = Grip::Open;
         }
     }

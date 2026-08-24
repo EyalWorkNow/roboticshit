@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "usk/arm.h"
+#include "usk/l5_ledger.h"
+#include "usk/l6_compiler.h"
 #include "usk/philox.h"
 
 namespace usk {
@@ -146,20 +148,30 @@ class ArmLab {
           if (lv > bl) { bl = lv; bj = j; }
         }
         last_weigh_est = std::fabs(tff_post[bj] - tff_pre_[bj]) / (gmag * std::fmax(bl, 0.12));
-        phase = CARRY; seg_t_ = 0; best_ = 1e9; stall_ = 0;
+        if (prog_L) prog_advance();
+        else { phase = CARRY; seg_t_ = 0; best_ = 1e9; stall_ = 0; }
       }
     }
 
-    Vec2 tgt = target(eep);
+    if (prog_L && prog_done) return true;      // program finished: hold
+    Vec2 tgt = prog_L ? prog_target(eep) : target(eep);
     Vec2 e{tgt.x - eep.x, tgt.z - eep.z};
     double dist = std::hypot(e.x, e.z);
     double spd = std::hypot(arm.qd[0], arm.qd[1], arm.qd[2]);
     seg_t_ += dt;
 
     if (phase != WEIGH && dist < 0.045 && spd < 0.35) {
-      on_terminal(eep, phi);
-      return true;
+      if (prog_L) {
+        if (prog_terminal(eep, phi)) return true;
+        // else: contact still to be made — keep controlling (press toward it)
+      } else { on_terminal(eep, phi); return true; }
     }
+    // single-demo frame ambiguity: an unreachable terminal whose fact carries
+    // SIBLINGS resolves by the ledger policy (fork), not by halting (spec L5.1).
+    // Checked immediately on an out-of-workspace target, and again on timeout.
+    bool tgt_unreachable = std::hypot(tgt.x - arm.base.x, tgt.z - arm.base.z) > 0.98 ||
+                           tgt.z < 0.0 || std::fabs(tgt.x) > 1.1;
+    if (prog_L && !forked_seg_ && (tgt_unreachable || seg_t_ > 14) && try_fork()) return true;
     if (seg_t_ > 14) {
       if (retried_ < 1) { ++retried_; seg_t_ = 0; ja.init(); }
       else { do_halt("segment unreachable twice under current physics"); return false; }
@@ -250,13 +262,56 @@ class ArmLab {
   int grasped() const { return grasped_; }
   double last_weigh_est = -1;
 
+  // ---- program mode: execute a task COMPILED from a single demonstration ----
+  // frames: 0=world, 1=EE, 2..5=objects, 6=platform (top-center origin)
+  Ledger* prog_L = nullptr;                 // non-const: sibling forks append facts
+  const TaskProgram* prog_P = nullptr;
+  std::vector<std::pair<int, int>> prog_pairs;
+  std::vector<uint64_t> prog_fact;          // live fact per segment (fork-updatable)
+  size_t prog_seg = 0;
+  bool prog_done = false;
+  int prog_forks = 0;
+  void load_program(Ledger* L, const TaskProgram* P,
+                    const std::vector<std::pair<int, int>>& pairs) {
+    prog_L = L; prog_P = P; prog_pairs = pairs;
+    prog_fact.clear();
+    for (const auto& S : P->segs) prog_fact.push_back(S.terminal_fact);
+    prog_seg = 0; prog_done = false; prog_forks = 0; forked_seg_ = false;
+    mode = WORK; seg_t_ = 0; retried_ = 0; best_ = 1e9; stall_ = 0; staged_ = false;
+    ix_ = iz_ = 0;
+  }
+  Vec2 frame_pos(int f) const {
+    if (f == 0) return {0, 0};
+    if (f == 1) return arm.ee();
+    if (f >= 2 && f <= 5) return objs[f - 2].p;
+    return {platform.x, platform.h};
+  }
+  // live evaluation of a contact pair (mirrors teach-time detection)
+  bool contact_active(int bit) const {
+    auto [fa, fb] = prog_pairs[bit];
+    if (fa == 1 || fb == 1) {                     // grip pair
+      int k = (fa == 1 ? fb : fa) - 2;
+      return grasped_ == k;
+    }
+    if (fb == 6 || fa == 6) {                      // object resting/touching platform
+      int k = (fb == 6 ? fa : fb) - 2;
+      const auto& o = objs[k];
+      return std::fabs(o.p.x - platform.x) < platform.w / 2 &&
+             std::fabs(o.p.z - (platform.h + o.size / 2)) < 0.05;
+    }
+    const auto& a = objs[fa - 2], &b = objs[fb - 2];  // stack pair: a on top of b
+    return std::fabs(a.p.x - b.p.x) < 0.09 &&
+           std::fabs(a.p.z - (b.p.z + b.size / 2 + a.size / 2)) < 0.05;
+  }
+
  private:
   Rng rng_;
   double cal_t_ = 0, cal_q0_[3];
   double iw_[3] = {0, 0, 0}, ix_ = 0, iz_ = 0, qh_[3] = {1.2, -0.9, -0.4};
   double best_ = 1e9, seg_t_ = 0, weigh_t_ = 0, tff_pre_[3] = {0, 0, 0};
   int stall_ = 0, retried_ = 0, grasped_ = -1, cur_ = 0, contact_cool_ = 0;
-  bool staged_ = false;
+  bool staged_ = false, forked_seg_ = false;
+  double press_ = 0;
   Vec2 weigh_tgt_{0, 0};
 
   double gauss() {
@@ -287,6 +342,84 @@ class ArmLab {
       }
     }
     return tg;
+  }
+  Vec2 prog_target(Vec2 eep) {
+    const Fact& f = prog_L->get(prog_fact[prog_seg]);
+    Vec2 fp = frame_pos(f.frame >= 2 ? f.frame : (f.frame == FRAME_EE ? 1 : 0));
+    Vec2 tg{fp.x + f.value.p.x, std::fmax(0.02, fp.z + f.value.p.z - press_)};
+    // reuse approach-from-above staging near obstacles
+    for (const auto& ob : obstacles) {
+      double hd = std::fmax(0.0, std::fmax(ob.x - tg.x, tg.x - (ob.x + ob.w)));
+      if (hd < 0.25 && ob.z + ob.h > tg.z - 0.05) {
+        if (std::fabs(eep.x - tg.x) < 0.12 && eep.z > tg.z + 0.12) staged_ = true;
+        if (!staged_) return {tg.x, std::fmax(tg.z + 0.35, ob.z + ob.h + 0.18)};
+      }
+    }
+    return tg;
+  }
+  // returns true when the tick is consumed (grasp/advance); false = keep control
+  bool prog_terminal(Vec2 eep, const double phi[3]) {
+    const SegProgram& S = prog_P->segs[prog_seg];
+    if (S.grip == Grip::Close) {
+      // the object to grasp is named by the segment's grip contact pair
+      int k = -1;
+      for (int b = 0; b < static_cast<int>(prog_pairs.size()); ++b)
+        if (S.contact_to_make & (1u << b)) {
+          auto [fa, fb] = prog_pairs[b];
+          if (fa == 1 || fb == 1) { k = (fa == 1 ? fb : fa) - 2; break; }
+        }
+      if (k >= 0 && std::hypot(eep.x - objs[k].p.x, eep.z - objs[k].p.z) < 0.12) {
+        grasped_ = k; objs[k].state = LabObject::Held; arm.payload = objs[k].mass;
+        double uz[3] = {0, 0, 0}, qz[3] = {0, 0, 0};
+        ja.torque(uz, phi, qz, tff_pre_);
+        ja.init(); ja.resEma = std::fmax(ja.resEma, 0.8);
+        weigh_t_ = 0; weigh_tgt_ = {eep.x, eep.z + 0.04};
+        ++events;
+        phase = WEIGH;              // weigh, then prog_advance() fires
+        return true;
+      }
+      return false;  // grip would close on nothing: keep homing / retry via timeout
+    }
+    // non-grasp terminal: all to-be-made contacts must hold before advancing;
+    // while one is missing, PRESS: lower the pose target gradually toward contact
+    uint32_t need = S.contact_to_make;
+    for (int b = 0; b < static_cast<int>(prog_pairs.size()); ++b)
+      if ((need & (1u << b)) && !contact_active(b)) {
+        press_ = std::fmin(press_ + 0.0004, 0.08);
+        return false;
+      }
+    if (S.grip == Grip::Open && grasped_ >= 0) {
+      auto& o = objs[grasped_];
+      o.state = LabObject::Free; o.p = {eep.x, eep.z - 0.02}; o.v = {0, 0};
+      grasped_ = -1; arm.payload = 0;
+      ja.init(); ja.resEma = std::fmax(ja.resEma, 0.6);
+      ++events;
+    }
+    prog_advance();
+    return true;
+  }
+  bool try_fork() {
+    const Fact& f = prog_L->get(prog_fact[prog_seg]);
+    std::vector<int> ok;
+    for (size_t i = 0; i < f.siblings.size(); ++i) {
+      Vec2 fp = frame_pos(f.siblings[i]);
+      Vec2 tg{fp.x + f.sibling_values[i].p.x, fp.z + f.sibling_values[i].p.z};
+      if (std::hypot(tg.x - arm.base.x, tg.z - arm.base.z) < 0.95 &&
+          tg.z > 0.02 && std::fabs(tg.x) < 1.05)
+        ok.push_back(static_cast<int>(i));
+    }
+    if (ok.empty()) return false;
+    Resolution res = prog_L->resolve(prog_fact[prog_seg], ok);
+    prog_fact[prog_seg] = res.new_fact;
+    forked_seg_ = true; ++prog_forks; ++events;
+    seg_t_ = 0; best_ = 1e9; stall_ = 0; staged_ = false;
+    return true;
+  }
+  void prog_advance() {
+    ++prog_seg; forked_seg_ = false; press_ = 0;
+    if (prog_seg >= prog_P->segs.size()) prog_done = true;
+    phase = REACH;  // neutral (prog_target governs)
+    seg_t_ = 0; retried_ = 0; best_ = 1e9; stall_ = 0; ix_ = iz_ = 0; staged_ = false;
   }
   void on_terminal(Vec2 eep, const double phi[3]) {
     if (phase == REACH) {

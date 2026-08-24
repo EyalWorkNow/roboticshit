@@ -44,7 +44,8 @@ struct DemoTrace {
 
 struct Segment {
   int t0, t1;                  // [t0, t1)
-  uint32_t contacts_at_end;
+  uint32_t contacts_at_end;    // made-at-boundary if any, else standing (frame pref)
+  uint32_t contacts_made;      // ONLY contacts created at the boundary (grip actions)
 };
 
 enum class InvKind { TerminalRelPose, ConstantRelPose };
@@ -123,7 +124,7 @@ inline std::vector<Segment> l4_segment(const DemoTrace& d, const L4Config& cfg =
     // grasp) and is the terminal constraint; a broken contact is not terminal
     uint32_t standing = d.contacts[t1 - 1];
     uint32_t made = (t1 < d.T()) ? (d.contacts[t1] & ~standing) : 0u;
-    segs.push_back({t0, t1, made ? made : standing});
+    segs.push_back({t0, t1, made ? made : standing, made});
   }
   return segs;
 }
