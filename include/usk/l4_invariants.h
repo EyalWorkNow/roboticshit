@@ -54,6 +54,7 @@ struct Invariant {
   int subject;                 // frame whose pose is constrained
   int frame;                   // primary reference frame (deterministic preference)
   std::vector<int> siblings;   // frames indistinguishable from `frame` in this demo
+  std::vector<SE3> sibling_values;  // subject pose in each sibling frame (for L5 forks)
   SE3 value;                   // subject pose in `frame`
   double tol;                  // observed deviation floor (feeds fact tolerance)
   int segment;
@@ -146,7 +147,7 @@ inline std::vector<Invariant> l4_extract(const DemoTrace& d,
         double dev = l4detail::max_dev_from_end(d, subj, frame, S.t0, S.t1);
         if (dev < cfg.const_tol) {
           SE3 rel = se3_mul(se3_inv(d.pose(frame, S.t1 - 1)), d.pose(subj, S.t1 - 1));
-          out.push_back({InvKind::ConstantRelPose, subj, frame, {}, rel, dev,
+          out.push_back({InvKind::ConstantRelPose, subj, frame, {}, {}, rel, dev,
                          static_cast<int>(si)});
         }
       }
@@ -171,14 +172,19 @@ inline std::vector<Invariant> l4_extract(const DemoTrace& d,
       if (f != FRAME_EE && std::find(cand.begin(), cand.end(), f) == cand.end())
         cand.push_back(f);
     int primary = cand.front();
-    Invariant inv{InvKind::TerminalRelPose, FRAME_EE, primary, {}, {}, cfg.const_tol,
+    Invariant inv{InvKind::TerminalRelPose, FRAME_EE, primary, {}, {}, {}, cfg.const_tol,
                   static_cast<int>(si)};
     inv.value = se3_mul(se3_inv(d.pose(primary, S.t1 - 1)), d.pose(FRAME_EE, S.t1 - 1));
     // siblings: candidates stationary relative to primary during the segment —
-    // a single demo cannot distinguish them from the primary (recorded, not hidden)
+    // a single demo cannot distinguish them from the primary (recorded, not hidden);
+    // their demo-time values are kept so L5's fork resolution can retarget exactly
     for (size_t i = 1; i < cand.size(); ++i) {
       double rel_motion = l4detail::max_dev_from_end(d, cand[i], primary, S.t0, S.t1);
-      if (rel_motion < cfg.station_tol) inv.siblings.push_back(cand[i]);
+      if (rel_motion < cfg.station_tol) {
+        inv.siblings.push_back(cand[i]);
+        inv.sibling_values.push_back(
+            se3_mul(se3_inv(d.pose(cand[i], S.t1 - 1)), d.pose(FRAME_EE, S.t1 - 1)));
+      }
     }
     out.push_back(inv);
   }

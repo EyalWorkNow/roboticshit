@@ -207,4 +207,74 @@ class Cusum {
   double mu0_ = 0, sigma_ = 1, delta_ = 0, h_ = 10, g_ = 0;
 };
 
+// Screw-axis regression for articulation detection (Eq. 5.10): fit a common unit
+// screw to a set of relative motions {DX_k}. Revolute iff pitch ~ 0 with rotation,
+// prismatic iff no rotation; high residual => free body (no single-DOF joint).
+struct ScrewFit {
+  enum Type { Revolute, Prismatic, Free } type;
+  Vec3 dir;        // rotation axis (revolute) or translation direction (prismatic)
+  Vec3 point;      // perpendicular foot of the axis (revolute only)
+  double pitch;    // m per rad (revolute)
+  double residual; // rms orthogonal component, fraction of motion magnitude
+};
+
+inline ScrewFit fit_screw(const std::vector<SE3>& rel_motions,
+                          double residual_tol = 0.05, double w_ratio = 1e-2) {
+  // stack xi_k = Log(DX_k) in R^6; dominant eigenvector of sum xi xi^T is the screw
+  double S[36] = {};
+  double wmag = 0, vmag = 0;
+  int n = 0;
+  for (const auto& X : rel_motions) {
+    Twist t = se3_log(X);
+    double xi[6] = {t.w.x, t.w.y, t.w.z, t.v.x, t.v.y, t.v.z};
+    for (int i = 0; i < 6; ++i)
+      for (int j = 0; j < 6; ++j) S[i * 6 + j] += xi[i] * xi[j];
+    wmag += norm(t.w);
+    vmag += norm(t.v);
+    ++n;
+  }
+  wmag /= n; vmag /= n;
+  // deterministic power iteration for the dominant eigenvector
+  double u[6] = {1, 1, 1, 1, 1, 1};
+  for (int it = 0; it < 100; ++it) {
+    double y[6] = {};
+    for (int i = 0; i < 6; ++i)
+      for (int j = 0; j < 6; ++j) y[i] += S[i * 6 + j] * u[j];
+    double nn = 0;
+    for (int i = 0; i < 6; ++i) nn += y[i] * y[i];
+    nn = std::sqrt(nn) + 1e-300;
+    for (int i = 0; i < 6; ++i) u[i] = y[i] / nn;
+  }
+  if (u[0] + u[1] + u[2] + u[3] + u[4] + u[5] < 0)  // deterministic sign
+    for (double& x : u) x = -x;
+  // residual: rms component of each xi orthogonal to the fitted screw direction
+  double res = 0, tot = 0;
+  for (const auto& X : rel_motions) {
+    Twist t = se3_log(X);
+    double xi[6] = {t.w.x, t.w.y, t.w.z, t.v.x, t.v.y, t.v.z};
+    double proj = 0, nn = 0;
+    for (int i = 0; i < 6; ++i) { proj += xi[i] * u[i]; nn += xi[i] * xi[i]; }
+    res += nn - proj * proj;
+    tot += nn;
+  }
+  ScrewFit f{};
+  f.residual = std::sqrt(res / (tot + 1e-300));
+  Vec3 w{u[0], u[1], u[2]}, v{u[3], u[4], u[5]};
+  if (f.residual > residual_tol) { f.type = ScrewFit::Free; return f; }
+  // prismatic when rotation is negligible RELATIVE to translation (absolute floors
+  // misclassify under measurement noise)
+  if (norm(w) < w_ratio * norm(v)) {
+    f.type = ScrewFit::Prismatic;
+    f.dir = scale(v, 1.0 / (norm(v) + 1e-300));
+    return f;
+  }
+  double nw = norm(w);
+  f.type = ScrewFit::Revolute;
+  f.dir = scale(w, 1.0 / nw);
+  f.pitch = dot(w, v) / (nw * nw);
+  Vec3 v_perp = add(v, scale(f.dir, -dot(f.dir, v)));       // remove pitch component
+  f.point = cross(f.dir, scale(v_perp, 1.0 / nw));          // u x v/|w| = axis foot
+  return f;
+}
+
 }  // namespace usk
