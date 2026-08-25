@@ -114,6 +114,51 @@ int main() {
     assert(!ok && W.halted);
     assert(W.reason.find("envelope") != std::string::npos);
   }
+  // ---- W6 TERRAIN MEMORY: stopping ON ice slips once and is REMEMBERED —
+  //      the third pass brakes early (friction-limited taper) with no new slips ----
+  {
+    Terrain T;
+    T.set_mu(3.0, 0.9, 0.12);
+    Walker W(&T);
+    W.goals = {3.0, 0.0, 3.0};       // the goal sits ON the ice, visited twice
+    int n = static_cast<int>(240 / dt);
+    int s1 = -1, s2 = -1;
+    for (int i = 0; i < n && !W.done() && !W.halted; ++i) {
+      W.step(dt);
+      if (W.goals_reached == 1 && s1 < 0) s1 = W.slips;          // after pass 1
+      if (W.goals_reached == 2 && s2 < 0) s2 = W.slips;          // after return
+    }
+    int s3 = W.slips - s2;
+    double kmin = 2;
+    for (int c = W.kidx(2.2); c <= W.kidx(3.8); ++c) kmin = std::fmin(kmin, W.known_mu[c]);
+    std::printf("W6 memory: reached=%d slips pass1=%d pass3=%d known_mu@ice=%.2f falls=%d\n",
+                W.done(), s1, s3, kmin, W.falls);
+    assert(W.done() && W.falls == 0);
+    assert(s1 >= 1);                         // the stop taught it the hard way once
+    assert(kmin < 0.3);                      // the PLACE is remembered
+    assert(s3 <= 1);                         // pre-adapted: braked early, no storm
+  }
+  // ---- W7 AUTONOMOUS EXPLORATION: no user goals at all — the walker sets its
+  //      own, patrols the ground, and its map covers what it walked ----
+  {
+    Terrain T;
+    T.set_mu(3.5, 0.8, 0.12);
+    Walker W(&T);
+    W.auto_explore = true;           // learn by yourself
+    int n = static_cast<int>(150 / dt);
+    for (int i = 0; i < n && !W.halted; ++i) W.step(dt);
+    int visited = 0;
+    for (int i = 0; i < Walker::KC; ++i) visited += W.visited[i];
+    // now the USER plants a goal ON the far side of the patrolled ground
+    W.auto_explore = false;
+    W.goals.clear(); W.gi = 0; W.goals_reached = 0;
+    W.goals = {5.5};
+    bool ok = run_to_goal(W, 80);
+    std::printf("W7 self-learn: self_goals=%d visited=%d/%d user_goal=%d falls=%d\n",
+                W.self_goals, visited, Walker::KC, ok, W.falls);
+    assert(W.self_goals >= 2 && visited > 15);   // it explored on its own
+    assert(ok && W.falls == 0);                  // the user goal rides on known ground
+  }
   std::puts("test_walker: OK");
   return 0;
 }

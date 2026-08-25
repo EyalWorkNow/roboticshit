@@ -216,6 +216,14 @@ struct GlobalDyn {
   // that plausibly changed (gravity + payload columns); keep the body's
   // inertial/friction parameters TIGHT — a full reopen followed by weakly-
   // exciting task data lets correlated body parameters alias (observed).
+  // self-practice reopen: keep theta, reopen ALL channels — legitimate only
+  // when paired with a dedicated excitation episode (the practice burst)
+  void reopen(double p0 = 5.0) {
+    for (int r = 0; r < 3; ++r) {
+      for (int i = 0; i < P * P; ++i) Pm[r][i] = 0;
+      for (int i = 0; i < P; ++i) Pm[r][i * P + i] = p0;
+    }
+  }
   void soft_reset() {
     for (int r = 0; r < 3; ++r) {
       for (int i = 0; i < P * P; ++i) Pm[r][i] = 0;

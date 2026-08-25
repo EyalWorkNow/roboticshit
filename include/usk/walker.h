@@ -70,6 +70,16 @@ class Walker {
   // identified terrain model (controller side)
   double mu_hat = 1.0, cw_hat = 0, slope_est = 0, rough_est = 0;
   double Pcw = 4.0;
+  // TERRAIN MEMORY — what the walker learned about each region, kept for life:
+  // per-cell friction knowledge written by its own slips and clean stances.
+  // Re-entering a KNOWN region pre-adapts the gait BEFORE any new slip.
+  static constexpr int KC = 60;
+  double known_mu[KC];
+  bool visited[KC];
+  // autonomous exploration: with no pending goals the walker sets its OWN —
+  // it patrols unvisited regions and learns them ("learns by itself")
+  bool auto_explore = false;
+  int self_goals = 0;
   // goals + status
   std::vector<double> goals;
   size_t gi = 0;
@@ -79,13 +89,28 @@ class Walker {
   double t = 0, phase = 0;
   std::vector<double> foothold_hist;
 
+  int kidx(double xx) const {
+    int i = static_cast<int>((xx - T->x0) / (T->dx * Terrain::N) * KC);
+    return i < 0 ? 0 : (i >= KC ? KC - 1 : i);
+  }
+  // effective friction for planning: memory of the region AHEAD if known
+  double mu_eff() const {
+    int i = kidx(x + dir() * 0.5);
+    return visited[i] ? known_mu[i] : mu_hat;
+  }
+
   explicit Walker(Terrain* terr) : T(terr) {
+    for (int i = 0; i < KC; ++i) { known_mu[i] = 1.0; visited[i] = false; }
     ft[0] = {x - hipD / 2, 0, true, 0, 0, 0};
     ft[1] = {x + hipD / 2, 0, true, 0, 0, 0};
     for (auto& f : ft) f.z = T->height(f.x);
     z = T->height(x) + body_h;
   }
 
+  // NOTE: no global optimism/forgetting — probe showed +0.04/s optimism erases
+  // learned mu while still ON the ice (10k slips, 394 falls). Locality lives in
+  // known_mu[]: clean stances raise the floor per CELL, so good ground recovers
+  // where it is actually walked, and only there.
   double dir() const {
     if (gi >= goals.size()) return 0;
     return goals[gi] > x ? 1.0 : -1.0;
@@ -95,7 +120,26 @@ class Walker {
   void step(double dt) {
     if (halted) return;
     t += dt;
-    if (done()) return;
+    if (done()) {
+      if (auto_explore) {                       // set an OWN exploration goal
+        int best = -1;
+        double bd = 1e9;
+        for (int i = 4; i < KC - 4; ++i) {
+          if (visited[i]) continue;
+          double gx = T->x0 + (i + 0.5) / double(KC) * T->dx * Terrain::N;
+          if (gx < -1.0 || gx > 9.0) continue;
+          double d = std::fabs(gx - x);
+          if (d < 0.6) continue;               // own cell = instantly "reached"
+          if (d < bd) { bd = d; best = i; }
+        }
+        if (best >= 0) {
+          goals.push_back(T->x0 + (best + 0.5) / double(KC) * T->dx * Terrain::N);
+          ++self_goals;
+          return;
+        }
+      }
+      return;
+    }
 
     // ---- goal bookkeeping ----
     if (std::fabs(x - goals[gi]) < 0.15 && std::fabs(vx) < 0.6) {
@@ -114,10 +158,10 @@ class Walker {
     }
     // ADAPTIVE envelope: the max climbable slope is what the IDENTIFIED friction
     // supports (tan(theta) <= mu). Learned on this terrain, applied to this climb.
-    if (s_ahead * dir() > 0.02 && s_ahead * dir() > 0.85 * mu_hat && slips > 2) {
+    if (s_ahead * dir() > 0.02 && s_ahead * dir() > 0.85 * mu_eff() && slips > 2) {
       halted = true;
       reason = "slope ahead needs tan(theta)~" + std::to_string(s_ahead * dir()).substr(0, 4) +
-               " but the identified friction is only mu~" + std::to_string(mu_hat).substr(0, 4) +
+               " but the identified friction is only mu~" + std::to_string(mu_eff()).substr(0, 4) +
                " — unclimbable, outside the adaptive envelope";
       return;
     }
@@ -153,6 +197,7 @@ class Walker {
       if (sub >= 0.995) {                                      // touchdown
         f.z = T->height(f.x);
         f.stance = true;
+        visited[kidx(f.x)] = true;
         foothold_hist.push_back(f.z);
         if (foothold_hist.size() > 8) foothold_hist.erase(foothold_hist.begin());
       }
@@ -162,7 +207,11 @@ class Walker {
     // ---- stance control: body height + speed + pitch through foot forces ----
     double gz = T->height(x);
     double conf = 1.0 / (1.0 + 6.0 * std::fabs(cw_hat) * 0 + rough_est * 6.0);
-    double vdes = dir() * vx_des_cap * conf;
+    // taper into the goal: braking distance is friction-limited (ice needs an
+    // early, gentle stop — reversing at full speed on mu~0.1 is a slip storm)
+    double dist = std::fabs(goals[gi] - x);
+    double taper = std::fmin(1.0, dist / std::fmax(0.25, 0.35 / mu_eff()));
+    double vdes = dir() * vx_des_cap * conf * std::fmax(0.15, taper);
     double az_des = 60.0 * (gz + body_h - z) - 12.0 * vz + g;
     double ax_des = 6.0 * (vdes - vx);
     int n_st = (ft[0].stance ? 1 : 0) + (ft[1].stance ? 1 : 0);
@@ -171,12 +220,18 @@ class Walker {
       double Fz_want = std::fmax(0.0, M * az_des);
       double Fx_want = M * ax_des;
       // friction-cone respect uses the IDENTIFIED mu (with margin)
-      double fx_lim = 0.8 * mu_hat * Fz_want;
+      double fx_lim = 0.8 * std::fmin(mu_hat, mu_eff()) * Fz_want;
       Fx_want = std::fmax(-fx_lim, std::fmin(fx_lim, Fx_want));
       for (int i = 0; i < 2; ++i) {
         if (!ft[i].stance) continue;
         double fz = std::fmin(Fz_want / n_st, leg_force_max);
         double fxq = Fx_want / n_st;
+        // cone-respect PER FOOT against the CLAMPED normal force: the total-force
+        // clamp above uses Fz_want, but a leg-force-max'd foot carries less — the
+        // unfixed ratio broke the cone every substep on ice (probe: 10k slips,
+        // feet skidding out from under the body, ~180 falls)
+        double fxq_lim = 0.8 * std::fmin(mu_hat, mu_eff()) * fz;
+        fxq = std::fmax(-fxq_lim, std::fmin(fxq_lim, fxq));
         // TRUE friction cone about the LOCAL SURFACE NORMAL (a vertical-axis cone
         // let the walker climb ice for free — caught by gate W4):
         double sl = T->slope(ft[i].x), L = std::sqrt(1 + sl * sl);
@@ -189,10 +244,19 @@ class Walker {
           double Tn = (Tt > 0 ? 1 : -1) * mu_t * Nn * 0.7;
           fxq = (Tn * 1.0 + Nn * (-sl)) / L;                     // fx = Tt·tx + N·nx
           fz  = (Tn * sl  + Nn * 1.0) / L;
-          ft[i].x += (Tt > 0 ? -1 : 1) * 0.004;                  // foot skids
+          // skid proportional to the cone excess (a constant 4 mm/substep ran
+          // the feet out from under the body during persistent slip)
+          ft[i].x += (Tt > 0 ? -1 : 1) * std::fmin(0.004, 0.02 * (std::fabs(Tt) - mu_t * Nn) / std::fmax(Nn, 1.0));
           mu_hat = std::fmax(0.10, std::fmin(mu_hat, mu_t * 1.05));   // learn the bound
+          int kc = kidx(ft[i].x);
+          known_mu[kc] = std::fmin(known_mu[kc], mu_t * 1.05);        // remember WHERE
         } else if (Nn > 25 && std::fabs(Tt) > 0.5 * mu_hat * Nn) {
           mu_hat = std::fmin(1.2, mu_hat * 1.0005);              // clean stance: floor rises
+          // a clean stance only proves mu >= the demand ratio that SURVIVED —
+          // unbounded creep re-learned real 0.12 ice up to 1.16 (probe-caught)
+          int kc = kidx(ft[i].x);
+          double r = std::fabs(Tt) / std::fmax(Nn, 1.0);
+          known_mu[kc] = std::fmax(known_mu[kc], std::fmin(1.2, r * 1.1));
         }
         Fx_tot += fxq; Fz_tot += fz;
         torque += (ft[i].x - x) * fz * -1.0;
@@ -248,7 +312,7 @@ class Walker {
       rough_est = 0.7 * rough_est + 0.3 * std::sqrt(v / foothold_hist.size());
     }
     bool wet = cw_hat > 2.0;
-    double grip = std::fmin(1.0, mu_hat / 0.8);
+    double grip = std::fmin(1.0, mu_eff() / 0.8);   // memory pre-adapts the gait
     step_len = std::fmax(0.14, 0.32 * grip * (1.0 - 0.55 * std::fabs(slope_est)) *
                                 (wet ? 0.7 : 1.0));
     clearance = std::fmin(0.16, 0.06 + 1.4 * rough_est + (wet ? 0.05 : 0.0) +

@@ -54,6 +54,12 @@ class Lab3D {
 
   int deliveries = 0, misses = 0, slips = 0, halts = 0;
   int weigh_skips = 0, trips = 0, multi_trips = 0;
+  // SELF-LEARNING: when the model's own uncertainty (residual EMA) stays high
+  // and the task motion is not rich enough to fix it, the arm schedules ITSELF
+  // a short excitation episode — no operator involved.
+  bool auto_learn = true;
+  int self_practices = 0;
+  double unc_t_ = 0;
   double t = 0;
   bool halted = false;
   std::string halt_reason;
@@ -65,6 +71,7 @@ class Lab3D {
     scatter();
     wire_field();
     for (int i = 0; i < 3; ++i) calq0_[i] = A.pl.q[i];
+    cal_az_ = A.q0;
   }
 
   Vec3d world_field(Vec3d p) const {
@@ -143,6 +150,8 @@ class Lab3D {
     grace_ = 500;
     mode = CAL; cal_t_ = 3.5;      // short re-identification episode (~4.5 s)
     for (int i = 0; i < 3; ++i) calq0_[i] = A.pl.q[i];
+    cal_az_ = A.q0;
+    have_cal0_ = false;            // repaired plant: re-baseline at this CAL
   }
 
   bool step(double dt) {
@@ -170,15 +179,58 @@ class Lab3D {
       // yaw HELD STILL during calibration: yaw spin injects unmodeled
       // centrifugal torque that aliases the inertial columns (validity meter
       // caught this: consistent residuals, garbage global sweep)
-      double tau0 = -8.0 * A.q0 - 4.0 * A.qd0;
+      // hold yaw AT THE CURRENT azimuth: pulling toward zero from a work
+      // azimuth spun the yaw to 16 rad/s and the unmodeled centrifugal
+      // coupling poisoned the inertial columns (practice-burst probe)
+      double tau0 = -8.0 * (A.q0 - cal_az_) - 4.0 * A.qd0;
       A.step(tau0, tau, dt);
       double qdd[3];
       for (int j = 0; j < 3; ++j) qdd[j] = (A.pl.qd[j] - qdb[j]) / dt;
-      G.observe(tau, A.pl.q, A.pl.qd, qdd, false, false, false);
+      G.observe(tau, A.pl.q, A.pl.qd, qdd, false, std::fabs(A.qd0) > 1.0, false);
       if (cal_t_ > 8) { G.lens[0] = A.pl.L[0]; G.lens[1] = A.pl.L[1]; G.lens[2] = A.pl.L[2];
+        // IDENTIFIED-ENVELOPE check: theta rows scale as 1/gain_j, so comparing
+        // row norms against the FIRST calibration reads off the relative motor
+        // gain. Self-practice can identify even a collapsed plant (theta absorbs
+        // 1/gain) — the honest halt therefore moves from "innovation
+        // unrecoverable" to a NAMED violation of the declared gain envelope.
+        double worst = 1.0;
+        for (int r = 0; r < 3; ++r) {
+          double n0 = 0, n1 = 0;
+          // inertial columns ONLY (0,3,6): gravity columns scale with g, not gain
+          for (int i = 0; i < 9; i += 3) { n0 += th_cal0_[r][i] * th_cal0_[r][i]; n1 += G.th[r][i] * G.th[r][i]; }
+          if (n0 == 0) continue;
+          double g_rel = std::sqrt(n0 / std::fmax(n1, 1e-12));
+          if (std::fabs(std::log(g_rel)) > std::fabs(std::log(worst))) worst = g_rel;
+        }
+        if (!have_cal0_) {
+          for (int r = 0; r < 3; ++r)
+            for (int i = 0; i < GlobalDyn::P; ++i) th_cal0_[r][i] = G.th[r][i];
+          have_cal0_ = true;
+        } else if (worst < 0.55 || worst > 1.8) {
+          do_halt("identified motor gain ~" + std::to_string(worst).substr(0, 4) +
+                  "x of calibration — outside the declared gain envelope");
+          return false;
+        }
         mode = WORK; next_object(); }
       return true;
     }
+
+    if (pay_cool_ > 0) --pay_cool_;
+    if (auto_learn && n_held_ == 0 && grace_ == 0 && pay_cool_ == 0) {
+      // LIMP detection: residuals persistently above the healthy band mean the
+      // task motion cannot excite what is wrong (soft resets reopen only the
+      // gravity/payload channels — a gain change lives in the inertial columns)
+      if (G.resEma > 0.55) unc_t_ += dt; else unc_t_ = std::fmax(0.0, unc_t_ - 2 * dt);
+      if (unc_t_ > 2.5 && t - last_practice_ > 20.0) {
+        ++self_practices;
+        unc_t_ = 0; last_practice_ = t;
+        G.reopen();                                 // excitation justifies reopening
+        mode = CAL; cal_t_ = 3.5;                   // ~4.5 s self-scheduled burst
+        for (int i = 0; i < 3; ++i) calq0_[i] = A.pl.q[i];
+    cal_az_ = A.q0;
+        return true;
+      }
+    }   // holding an object only PAUSES the accumulator (practice needs free hands)
 
     if (phase == WEIGH) {
       weigh_t_ += dt;
@@ -275,7 +327,7 @@ class Lab3D {
         auto& o = objs[held_[--n_held_]];
         o.state = Obj3::Free; o.p = e2; o.p.z -= 0.02; o.v = {0, 0, 0};
         A.pl.payload = held_mass(); ++slips;
-        G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0);
+        G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0); pay_cool_ = 400;
         for (int r = 0; r < 3; ++r)     // keep the still-held objects' contribution
           for (int k = 0; k < 3; ++k) G.th[r][9 + k] = 0;
         if (n_held_ == 0 && phase == CARRY) { phase = REACH; seg_t_ = 0; }
@@ -306,8 +358,11 @@ class Lab3D {
   Rng rng_;
   double cal_t_ = 0, calq0_[3];
   double iw_[3] = {0, 0, 0}, iw0_ = 0, best_ = 1e9, seg_t_ = 0, weigh_t_ = 0;
-  int retried_ = 0, cur_ = 0, grace_ = 0, floor_cool_ = 0;
+  int retried_ = 0, cur_ = 0, grace_ = 0, floor_cool_ = 0, pay_cool_ = 400;
   int held_[2] = {-1, -1}, n_held_ = 0;
+  double th_cal0_[3][GlobalDyn::P] = {};
+  double last_practice_ = -100, cal_az_ = 0;
+  bool have_cal0_ = false;
   double a_ema_ = 0, th_at_attach_[3][3] = {};
 
   double gauss() {
@@ -351,7 +406,7 @@ class Lab3D {
           G.payload_reset();
           for (int r = 0; r < 3; ++r)                       // keep prior objects' part
             for (int k = 0; k < 3; ++k) G.th[r][9 + k] = th_at_attach_[r][k];
-          G.resEma = std::fmax(G.resEma, 2.0);
+          G.resEma = std::fmax(G.resEma, 2.0); pay_cool_ = 400;
           weigh_t_ = 0; a_ema_ = A.gmag;
           phase = WEIGH;
         }
@@ -385,7 +440,7 @@ class Lab3D {
       if (n_held_ >= 2) ++multi_trips;
       ++trips;
       n_held_ = 0; A.pl.payload = 0;
-      G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0);
+      G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0); pay_cool_ = 400;
       phase = RETREAT;
     } else { next_object(); return; }
     seg_t_ = 0; retried_ = 0; best_ = 1e9;

@@ -112,6 +112,7 @@
   <span class="wslider">brush <input type="range" id="s_brush" min="0.3" max="1.6" step="0.05" value="0.9"><output id="o_brush">0.9 m</output></span>
   <button class="fbtn" id="flat">FLATTEN ALL</button>
   <button class="fbtn" id="spd" aria-pressed="false">SPEED 1×</button>
+  <button class="fbtn" id="patrol" aria-pressed="false" title="with no pending goals the walker sets its OWN exploration goals and learns the ground by itself">🧭 PATROL</button>
 </div>
 
 <div class="panel scenewrap">
@@ -193,7 +194,13 @@ const W={
   muHat:1.0, cwHat:0, slopeEst:0, roughEst:0,
   goals:[], gi:0, falls:0, slips:0, steps:0, goalsReached:0,
   halted:false, reason:"", t:0, phase:0, fh:[],
+  // terrain MEMORY (port of known_mu/visited): what its own feet learned, per region
+  knownMu:new Float64Array(60).fill(1), visited:new Uint8Array(60),
+  autoExplore:false, selfGoals:0,
 };
+const KC=60;
+const kidx=x=>Math.max(0,Math.min(KC-1,Math.floor((x-TX0)/(TDX*TN)*KC)));
+const muEff=()=>{ const i=kidx(W.x+dir()*0.5); return W.visited[i]?W.knownMu[i]:W.muHat; };
 const dir=()=>W.gi>=W.goals.length?0:(W.goals[W.gi]>W.x?1:-1);
 const done=()=>W.gi>=W.goals.length;
 function onStride(){
@@ -204,7 +211,7 @@ function onStride(){
     for(const h of W.fh) v+=(h-m)*(h-m);
     W.roughEst=0.7*W.roughEst+0.3*Math.sqrt(v/W.fh.length);
   }
-  const wet=W.cwHat>2, grip=Math.min(1,W.muHat/0.8);
+  const wet=W.cwHat>2, grip=Math.min(1,muEff()/0.8);   // memory pre-adapts
   W.stepLen=Math.max(0.14,0.32*grip*(1-0.55*Math.abs(W.slopeEst))*(wet?0.7:1));
   W.clear=Math.min(0.16,0.06+1.4*W.roughEst+(wet?0.05:0)+0.35*Math.max(0,W.slopeEst*dir()));
   W.freq=wet?1.1:(grip<0.6?1.2:1.5);
@@ -227,6 +234,8 @@ function halt(r){
 }
 $("ack").onclick=()=>{
   W.halted=false; W.muHat=Math.max(W.muHat,0.5); W.slips=Math.min(W.slips,2);
+  // resume DECLARES the terrain may have changed — the learned map is stale
+  W.knownMu.fill(1); W.visited.fill(0);
   $("vbox").classList.remove("show");
   $("chip").className="livechip"; $("chip").textContent="● WALKING";
   log("operator resumed — re-scouting the terrain","ok");
@@ -234,7 +243,25 @@ $("ack").onclick=()=>{
 function step(){
   if(W.halted) return;
   W.t+=DT;
-  if(done()) return;
+  if(done()){
+    if(W.autoExplore){
+      let best=-1,bd=1e9;
+      for(let i=4;i<KC-4;++i){
+        if(W.visited[i]) continue;
+        const gx=TX0+(i+0.5)/KC*TDX*TN;
+        if(gx<-1||gx>9) continue;
+        const d=Math.abs(gx-W.x);
+        if(d<0.6) continue;                 // own cell = instantly "reached"
+        if(d<bd){bd=d;best=i;}
+      }
+      if(best>=0){
+        const gx=TX0+(best+0.5)/KC*TDX*TN;
+        W.goals.push(gx); W.selfGoals++;
+        log(`🧭 self-practice: exploring unknown ground at x≈${gx.toFixed(1)} m`,"ev");
+      }
+    }
+    return;
+  }
   if(Math.abs(W.x-W.goals[W.gi])<0.15&&Math.abs(W.vx)<0.6){
     W.gi++; W.goalsReached++;
     log(`🚩 goal ${W.goalsReached} reached at x=${W.x.toFixed(1)} m`,"ok");
@@ -247,8 +274,8 @@ function step(){
     halt(`terrain slope ahead ~${(Math.atan(Math.abs(sAhead))*57.3)|0}° exceeds the declared climbing envelope`);
     return;
   }
-  if(sAhead*dir()>0.02&&sAhead*dir()>0.85*W.muHat&&W.slips>2){
-    halt(`slope ahead needs tan(θ)≈${(sAhead*dir()).toFixed(2)} but the identified friction is only μ̂≈${W.muHat.toFixed(2)} — unclimbable`);
+  if(sAhead*dir()>0.02&&sAhead*dir()>0.85*muEff()&&W.slips>2){
+    halt(`slope ahead needs tan(θ)≈${(sAhead*dir()).toFixed(2)} but the identified friction is only μ̂≈${muEff().toFixed(2)} — unclimbable`);
     return;
   }
   const depth=ter.water-th_(look);
@@ -271,13 +298,16 @@ function step(){
     const base=Math.max(th_(fx),Math.min(f.lz,th_(f.tg)));
     let fz=base+W.clear*Math.sin(Math.PI*sub)+(th_(f.tg)-base)*sub;
     f.x=fx; f.z=Math.max(fz,th_(fx)+0.005);
-    if(sub>=0.995){ f.z=th_(f.x); f.st=true; W.fh.push(f.z); if(W.fh.length>8)W.fh.shift(); }
+    if(sub>=0.995){ f.z=th_(f.x); f.st=true; W.visited[kidx(f.x)]=1; W.fh.push(f.z); if(W.fh.length>8)W.fh.shift(); }
   }
   W.ft[1-swing].st=true;
 
   const gz=th_(W.x);
   const conf=1/(1+W.roughEst*6);
-  const vdes=dir()*W.vcap*conf;
+  // friction-limited braking: an early gentle stop on remembered ice
+  const gdist=Math.abs((W.goals[W.gi]??W.x)-W.x);
+  const taper=Math.min(1,gdist/Math.max(0.25,0.35/muEff()));
+  const vdes=dir()*W.vcap*conf*Math.max(0.15,taper);
   const azDes=60*(gz+W.bodyH-W.z)-12*W.vz+W.g;
   const axDes=6*(vdes-W.vx);
   const nSt=(W.ft[0].st?1:0)+(W.ft[1].st?1:0);
@@ -285,11 +315,15 @@ function step(){
   if(nSt>0){
     const FzW=Math.max(0,W.M*azDes);
     let FxW=W.M*axDes;
-    const lim=0.8*W.muHat*FzW;
+    const lim=0.8*Math.min(W.muHat,muEff())*FzW;
     FxW=Math.max(-lim,Math.min(lim,FxW));
     for(let i=0;i<2;++i){
       if(!W.ft[i].st) continue;
       let fz=Math.min(FzW/nSt,W.legF), fxq=FxW/nSt;
+      // cone-respect PER FOOT against the CLAMPED normal (core probe: without
+      // this, 10k slips and the feet skid out from under the body on ice)
+      const fxLim=0.8*Math.min(W.muHat,muEff())*fz;
+      fxq=Math.max(-fxLim,Math.min(fxLim,fxq));
       const sl=tslope(W.ft[i].x), L=Math.sqrt(1+sl*sl);
       let Nn=(-sl*fxq+fz)/L, Tt=(fxq+sl*fz)/L;
       const muT=tmu(W.ft[i].x);
@@ -298,12 +332,18 @@ function step(){
         W.slips++;
         const Tn=(Tt>0?1:-1)*muT*Nn*0.7;
         fxq=(Tn+Nn*(-sl))/L; fz=(Tn*sl+Nn)/L;
-        W.ft[i].x+=(Tt>0?-1:1)*0.004;
+        W.ft[i].x+=(Tt>0?-1:1)*Math.min(0.004,0.02*(Math.abs(Tt)-muT*Nn)/Math.max(Nn,1));
         const old=W.muHat;
         W.muHat=Math.max(0.10,Math.min(W.muHat,muT*1.05));
+        const kc=kidx(W.ft[i].x);
+        if(W.knownMu[kc]>muT*1.05){ W.knownMu[kc]=muT*1.05;
+          log(`🧠 remembered: x≈${W.ft[i].x.toFixed(1)} m is slippery (μ≈${(muT*1.05).toFixed(2)})`,"ev"); }
         if(W.muHat<old-0.02) log(`slip! friction re-identified: μ̂ ${old.toFixed(2)} → ${W.muHat.toFixed(2)}`,"ev");
       } else if(Nn>25&&Math.abs(Tt)>0.5*W.muHat*Nn){
         W.muHat=Math.min(1.2,W.muHat*1.0005);
+        // a clean stance only proves mu >= the demand ratio that survived
+        const kc=kidx(W.ft[i].x), r=Math.abs(Tt)/Math.max(Nn,1);
+        W.knownMu[kc]=Math.max(W.knownMu[kc],Math.min(1.2,r*1.1));
       }
       Fx+=fxq; Fz+=fz;
       tq+=(W.ft[i].x-W.x)*fz*-1;
@@ -354,6 +394,12 @@ $("s_brush").oninput=e=>{ brush=+e.target.value; $("o_brush").textContent=brush.
 $("flat").onclick=()=>{ ter.h.fill(0); ter.mu.fill(0.9); log("terrain flattened, grip restored","ev"); };
 let speed=1;
 $("spd").onclick=e=>{ speed=speed===1?2:speed===2?4:speed===4?8:1; e.target.textContent="SPEED "+speed+"×"; };
+$("patrol").onclick=e=>{
+  W.autoExplore=!W.autoExplore;
+  e.target.setAttribute("aria-pressed",W.autoExplore);
+  log(W.autoExplore?"🧭 patrol ON — when idle, the walker explores and learns by itself"
+                   :"patrol OFF — the walker waits for your flags","ev");
+};
 
 // ============ canvas: render + sculpting ============
 const cv=$("scene"), cx=cv.getContext("2d");
@@ -426,6 +472,16 @@ function drawScene(){
       if(ter.h[i]<ter.water){ const px=SX(x),pz=SZ(ter.water+0.008*Math.sin(6*x+3*W.t));
         cx.lineTo(px,pz); } }
     cx.stroke();
+  }
+  // terrain-memory band: what the walker KNOWS about each region (its own map)
+  for(let i=0;i<KC;++i){
+    if(!W.visited[i]) continue;
+    const gx0=TX0+i/KC*TDX*TN, gx1=TX0+(i+1)/KC*TDX*TN;
+    const km=W.knownMu[i];
+    cx.fillStyle=km<0.3?css("--ice"):km<0.7?css("--s-est"):css("--ok");
+    cx.globalAlpha=0.55;
+    cx.fillRect(SX(gx0),8,SX(gx1)-SX(gx0)-1,5);
+    cx.globalAlpha=1;
   }
   // goal flags
   W.goals.forEach((gxx,i)=>{
@@ -523,7 +579,7 @@ function frame(){
 W.ft[0].z=th_(W.ft[0].x); W.ft[1].z=th_(W.ft[1].x);
 W.goals=[3.0];
 log("walker started — first goal at x=3 m; sculpt the terrain under it","ok");
-window.__uskw={W,ter,raise,setMu};
+window.__uskw={W,ter,raise,setMu,kidx,muEff};
 requestAnimationFrame(frame);
 })();
 </script>

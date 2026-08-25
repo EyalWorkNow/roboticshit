@@ -151,5 +151,23 @@ int main() {
   }
 
   std::puts("test_arm3d_lab: OK");
+  // ---- L7 SELF-PRACTICE: harsh combined plant change, NO operator action —
+  //      the arm notices its own uncertainty and schedules practice itself ----
+  {
+    Lab3D L(7);
+    L.fingers = 4;
+    for (int i = 0; i < 15000; ++i) L.step(0.002);          // settle into work
+    int d0 = L.deliveries;
+    L.A.pl.gain[0] = 0.72; L.A.pl.gain[1] = 0.75; L.A.pl.gain[2] = 0.78;
+    L.A.gain0 = 0.8; L.A.pl.fric *= 2.2;
+    L.A.gmag = 6.0; L.A.tilt = 0.18;
+    for (int i = 0; i < 30000; ++i) L.step(0.002);          // 60 s, hands off
+    std::printf("L7 self-practice: practices=%d resEma=%.2f deliveries +%d halted=%d\n",
+                L.self_practices, L.G.resEma, L.deliveries - d0, L.halted);
+    assert(L.self_practices >= 1);              // it decided to practice ALONE
+    assert(!L.halted);                          // in-envelope change: no halt
+    assert(L.G.resEma < 0.9);                   // and the practice worked
+    assert(L.deliveries > d0);                  // work continued after
+  }
   return 0;
 }

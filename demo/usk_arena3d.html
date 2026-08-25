@@ -441,6 +441,7 @@ const G={
   init(p0=5){ for(let r=0;r<3;++r){ this.Pm[r].fill(0);
     for(let i=0;i<GP;++i) this.Pm[r][i*GP+i]=p0; } },
   zero(){ for(let r=0;r<3;++r) this.th[r].fill(0); this.init(); },
+  reopen(){ this.init(); },   // keep theta, reopen ALL channels (practice excitation justifies it)
   regressor(q,qd,qdd){
     const Y=[new Float64Array(GP),new Float64Array(GP),new Float64Array(GP)];
     const zf=()=>[0,0], gv=()=>[0,-1], gh=()=>[1,0];
@@ -579,6 +580,7 @@ function objStep(o,dt){
 const M={cyc:0,slips:0,halts:0,ev:0,t:0,val:0};
 const ex={mode:'CAL',calT:0,calQ0:[...arm.q],phase:'REACH',cur:0,segT:0,retried:0,
           iw:[0,0,0],held:[],weighT:0,grace:0,floorCool:0,dist:1,lastTau:[0,0,0],
+          uncT:0,payCool:0,lastPractice:-100,selfPractices:0,calAz:0,
           thAtAttach:[[0,0,0],[0,0,0],[0,0,0]],aEma:9.81,lastReset:0};
 const skills=objs.map(()=>({known:false,mass:0,snap:[[0,0,0],[0,0,0],[0,0,0]],uses:0}));
 const heldMass=()=>ex.held.reduce((a,k)=>a+objs[k].mass,0);
@@ -622,7 +624,7 @@ $("ack").onclick=()=>{
   halted=false;
   G.zero(); G.resEma=2.0; G.pinned=0; G.resets=0;
   ex.iw=[0,0,0]; ex.segT=0; ex.retried=0; ex.grace=500;
-  ex.mode='CAL'; ex.calT=3.5; ex.calQ0=[...arm.q];
+  ex.mode='CAL'; ex.calT=3.5; ex.calQ0=[...arm.q]; ex.calAz=arm.q0;
   $("vbox").classList.remove("show");
   $("chip").className="livechip cal"; $("chip").textContent="◌ RE-IDENTIFYING PLANT";
   log("operator acknowledged — parameters zeroed, re-identifying (repair = declared plant change)","ok");
@@ -669,10 +671,10 @@ function simStep(){
                 +0.22*Math.sin((2.7+0.5*j)*ex.calT+2*j);
       return Kp[j]*(qref-arm.q[j])-Kd[j]*noisy[j];
     });
-    const tau0=-8*arm.q0-4*arm.qd0;   // yaw HELD: spin aliases inertial columns
+    const tau0=-8*(arm.q0-ex.calAz)-4*arm.qd0;   // yaw HELD at current azimuth: spin aliases inertial columns
     const qdb=[...arm.qd];
     armStep3(tau0,tau,DT);
-    G.observe(tau,arm.q,arm.qd,[0,1,2].map(j=>(arm.qd[j]-qdb[j])/DT),false,false,false);
+    G.observe(tau,arm.q,arm.qd,[0,1,2].map(j=>(arm.qd[j]-qdb[j])/DT),false,Math.abs(arm.qd0)>1,false);
     ex.lastTau=tau;
     if(ex.calT>8){
       ex.mode='WORK'; chipLive();
@@ -680,6 +682,21 @@ function simStep(){
       nextObject();
     }
     return;
+  }
+  // SELF-LEARNING: persistent residuals above the healthy band mean task motion
+  // cannot excite what is wrong (soft resets reopen only gravity/payload
+  // channels). The arm then schedules ITSELF a practice burst — no operator.
+  if(ex.payCool>0) --ex.payCool;
+  if(ex.held.length===0&&ex.grace===0&&ex.payCool===0){
+    if(G.resEma>0.55) ex.uncT+=DT; else ex.uncT=Math.max(0,ex.uncT-2*DT);
+    if(ex.uncT>2.5&&M.t-ex.lastPractice>20){
+      ex.selfPractices++; ex.uncT=0; ex.lastPractice=M.t;
+      G.reopen();
+      ex.mode='CAL'; ex.calT=3.5; ex.calQ0=[...arm.q]; ex.calAz=arm.q0;
+      $("chip").className="livechip cal"; $("chip").textContent="◌ SELF-PRACTICE";
+      log(`🧠 uncertainty persists (innov ${G.resEma.toFixed(1)} Nm) — self-scheduled practice #${ex.selfPractices}`,"ev");
+      return;
+    }
   }
   if(ex.phase==='WEIGH'){
     ex.weighT+=DT;
@@ -726,7 +743,7 @@ function simStep(){
         } else {
           G.payloadReset();
           for(let r=0;r<3;++r) for(let k=0;k<3;++k) G.th[r][9+k]=ex.thAtAttach[r][k];
-          G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t;
+          G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t; ex.payCool=400;
           ex.weighT=0; ex.phase='WEIGH'; ex.aEma=env.gmag;
           log(`grasped the ${o.name} with ${grip.fingers} fingers — weighing (first encounter)`,"ok");
         }
@@ -752,7 +769,7 @@ function simStep(){
         log(`released ${ex.held.length} objects in ONE trip (multi-carry)`,"ok"); }
       else log(`released the ${objs[ex.held[0]].name} over the platform`,"");
       ex.held=[]; arm.payload=0;
-      G.payloadReset(); G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t;
+      G.payloadReset(); G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t; ex.payCool=400;
       ex.phase='RETREAT';
     } else { nextObject(); return; }
     ex.segT=0; ex.retried=0;
@@ -811,7 +828,7 @@ function simStep(){
       const k=ex.held.pop(), o=objs[k];
       o.state='free'; o.p=[e2[0],e2[1],e2[2]-0.02]; o.v=[0,0,0];
       arm.payload=heldMass(); M.slips++;
-      G.payloadReset(); G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t;
+      G.payloadReset(); G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t; ex.payCool=400;
       for(let r=0;r<3;++r) for(let kk=0;kk<3;++kk) G.th[r][9+kk]=0;
       log(`⚠ the ${o.name} SLIPPED (needed ${need.toFixed(0)} N > ${grip.fingers}-finger budget ${budget.toFixed(0)} N)`,"bad");
       if(ex.held.length===0&&ex.phase==='CARRY'){ ex.phase='REACH'; ex.segT=0; }
