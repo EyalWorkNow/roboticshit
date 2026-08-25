@@ -13,7 +13,7 @@ endif()
 
 enable_testing()
 
-foreach(t test_philox test_se3 test_l1_sim test_l2_sim test_vsa test_l4_demo test_adaptive_physics test_arm_adaptive test_arm_lab test_arm_teach test_arm3d test_arm3d_lab
+foreach(t test_philox test_se3 test_l1_sim test_l2_sim test_vsa test_l4_demo test_adaptive_physics test_arm_adaptive test_arm_lab test_arm_teach test_arm3d test_arm3d_lab test_walker
           test_e2e_oneshot test_gauntlet test_screw)
   add_executable(${t} tests/${t}.cpp)
   target_include_directories(${t} PRIVATE include tests)
