@@ -48,6 +48,12 @@ NP = 19   # 12 mass cols + viscous + armature + Coulomb + 4 FIRST-MOMENT cols
 
 class UR5ePlanar:
     def __init__(self):
+        if not os.path.exists(XML):
+            raise SystemExit(
+                "UR5e model not found. Fetch it once with:\n"
+                "  cd mujoco && git clone --depth 1 --filter=blob:none --sparse "
+                "https://github.com/google-deepmind/mujoco_menagerie.git && "
+                "cd mujoco_menagerie && git sparse-checkout set universal_robots_ur5e")
         self.model = mujoco.MjModel.from_xml_path(XML)
         self.data = mujoco.MjData(self.model)
         m = self.model

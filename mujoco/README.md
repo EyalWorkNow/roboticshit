@@ -44,3 +44,23 @@ weigh only after a hop off the floor (else you weigh the floor), and a
 θ-delta functional mass readout at a probe posture (a single static posture
 is degenerate; raw noisy-encoder qdd differencing poisons RLS gravity
 columns — real systems filter, or read the load off the servo integral).
+
+## Real UR5e (`usk_ur5e.py`)
+
+Runs USK on the manufacturer-calibrated UR5e from the MuJoCo Menagerie
+(not vendored here — Apache-2.0; fetch once):
+
+```sh
+cd mujoco
+git clone --depth 1 --filter=blob:none --sparse https://github.com/google-deepmind/mujoco_menagerie.git
+cd mujoco_menagerie && git sparse-checkout set universal_robots_ur5e
+```
+
+Results: FF tracking ×2.3 vs PD-only on the real model; runtime 1.5 kg tool
+estimated 1.53 kg; collapse caught by the dead-actuator rule (named halt).
+Negative results documented in the file header.
+
+## Comprehensive exam
+
+`python3 exam/run_exam.py` runs all five validation layers and writes
+`exam/EXAM_REPORT.md`.
