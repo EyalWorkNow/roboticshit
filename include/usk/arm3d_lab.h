@@ -182,12 +182,13 @@ class Lab3D {
 
     if (phase == WEIGH) {
       weigh_t_ += dt;
-      if (weigh_t_ > 0.8) {
+      // weigh ends when the identifier SETTLES, not on a fixed clock
+      if ((weigh_t_ > 0.4 && G.resEma < 0.45) || weigh_t_ > 1.5) {
         int newest = held_[n_held_ - 1];
         Skill& sk = skills[newest];
         snapshot_delta(sk.snap);
         // the gravity-column parameter is m·|g|; divide by the CURRENT gravity
-        sk.mass_est = std::fabs(sk.snap[0][1]) / std::fmax(A.gmag, 0.5);
+        sk.mass_est = std::hypot(sk.snap[0][1], sk.snap[0][2]) / std::fmax(A.gmag, 0.5);
         sk.known = true;
         post_pick();
       }
@@ -209,13 +210,20 @@ class Lab3D {
       else { do_halt("target unreachable twice under current physics"); return false; }
     }
 
-    // yaw: PI on azimuth (slow, keeps identifier's quasi-static assumption)
-    double tau0 = 26.0 * az_err - 14.0 * A.qd0;
+    // yaw: PI on azimuth — the INTEGRAL is load-bearing: tilt/wind put a
+    // CONSTANT gravity torque on the yaw axis, and P-only control leaves a
+    // standing azimuth sag (r·Δaz ~ 0.2 m) that blocks the terminal forever
+    // anti-windup: integrate only near the target azimuth (hold, not swing)
+    if (std::fabs(az_err) < 0.5) iw0_ = std::fmax(-22.0, std::fmin(22.0, iw0_ + 9.0 * az_err * dt));
+    else iw0_ *= 0.995;
+    double tau0 = 26.0 * az_err + iw0_ - 14.0 * A.qd0;
     tau0 = std::fmax(-40.0, std::fmin(40.0, tau0));
 
     // in-plane: braking profile + GLOBAL inverse-dynamics feedforward + PI trim
     double dp = std::hypot(er, ez);
-    double vmag = std::fmin(0.9, 1.3 * std::sqrt(std::fmax(dp, 1e-9)));
+    double conf = 1.0 / (1.0 + G.resEma);          // model confidence in [0,1]
+    double vcap = 0.55 + 0.6 * conf;               // aggressive only when sure
+    double vmag = std::fmin(vcap, (1.0 + 0.6 * conf) * std::sqrt(std::fmax(dp, 1e-9)));
     double vr = vmag * er / std::fmax(dp, 1e-9), vz = vmag * ez / std::fmax(dp, 1e-9);
     double J[6];
     PlanarArm::jacobian(G.lens, A.pl.q, J);
@@ -325,7 +333,7 @@ class Lab3D {
           Skill& s0 = skills[held_[0]];
           for (int r = 0; r < 3; ++r)
             for (int k = 0; k < 3; ++k) s0.snap[r][k] = G.th[r][9 + k];
-          s0.mass_est = std::fabs(s0.snap[0][1]) / std::fmax(A.gmag, 0.5);
+          s0.mass_est = std::hypot(s0.snap[0][1], s0.snap[0][2]) / std::fmax(A.gmag, 0.5);
           s0.known = true;
         }
         held_[n_held_++] = cur_; o.state = Obj3::Held; A.pl.payload = held_mass();
@@ -357,13 +365,22 @@ class Lab3D {
         o.v = {0, 0, 0};
         o.delivered = true; o.pending = t + 1.2;
       }
-      // refresh the skill with MATURE parameters when exactly one object is held
+      // refresh skills with MATURE parameters at release: a single object gets
+      // the whole payload block; with two held, LINEARITY splits them — the
+      // second object's contribution = total − first's (mature) snapshot
       if (n_held_ == 1) {
         Skill& sk = skills[held_[0]];
         for (int r = 0; r < 3; ++r)
           for (int k = 0; k < 3; ++k) sk.snap[r][k] = G.th[r][9 + k];
-        sk.mass_est = std::fabs(sk.snap[0][1]) / std::fmax(A.gmag, 0.5);
+        sk.mass_est = std::hypot(sk.snap[0][1], sk.snap[0][2]) / std::fmax(A.gmag, 0.5);
         sk.known = true;
+      } else if (n_held_ == 2) {
+        Skill& s1 = skills[held_[0]];
+        Skill& s2 = skills[held_[1]];
+        for (int r = 0; r < 3; ++r)
+          for (int k = 0; k < 3; ++k) s2.snap[r][k] = G.th[r][9 + k] - s1.snap[r][k];
+        s2.mass_est = std::hypot(s2.snap[0][1], s2.snap[0][2]) / std::fmax(A.gmag, 0.5);
+        s2.known = true;
       }
       if (n_held_ >= 2) ++multi_trips;
       ++trips;
@@ -423,7 +440,7 @@ class Lab3D {
     if (o.p.z <= floor_z) {
       o.p.z = floor_z; o.v.z = 0;
       bool slip = slip_at(o.p.x, o.p.y);
-      double mu = slip ? (o.shape == 1 ? 0.02 : 0.08) : (o.shape == 1 ? 0.3 : 3.0);
+      double mu = slip ? (o.shape == 1 ? 0.02 : 0.08) : (o.shape == 1 ? 0.55 : 3.0);
       double dec = mu * std::fabs(g.z) * dt;
       double vh = std::hypot(o.v.x, o.v.y);
       if (vh <= dec) { o.v.x = o.v.y = 0; o.state = Obj3::Rest; }

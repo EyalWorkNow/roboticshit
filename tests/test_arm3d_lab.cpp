@@ -71,6 +71,16 @@ int main() {
     std::printf("L2: %d deliveries under wind zone, %d halts\n", L.deliveries, L.halts);
     assert(L.deliveries >= 2 && L.halts == 0);
   }
+  // ---- L2b: STORM — tilted gravity + arena-wide wind puts a constant torque
+  //      on the yaw axis; the yaw integral must hold azimuth against it ----
+  {
+    Lab3D L(45);
+    L.A.tilt = 0.18; L.A.tilt_az = 0.9;
+    L.zones.push_back({1, 0, 0, 0.9, 2.2});
+    run(L, 90);
+    std::printf("L2b storm: %d deliveries, %d halts\n", L.deliveries, L.halts);
+    assert(L.deliveries >= 2 && L.halts == 0);
+  }
   // ---- L3 finger-count grasp quality ----
   {
     int slips2 = 0, slips4 = 0, deliv2 = 0, deliv4 = 0;
@@ -126,11 +136,18 @@ int main() {
     Lab3D L(47);
     L.fingers = 4;
     run(L, 80);
-    std::printf("L6 multi-carry: %d trips, %d multi-trips, %d deliveries\n",
+    std::printf("L6 multi-carry: %d trips, %d multi-trips, %d deliveries; masses:",
                 L.trips, L.multi_trips, L.deliveries);
+    for (const auto& sk : L.skills) std::printf(" %.2f", sk.mass_est);
+    std::printf(" (true 1.5 0.8 2.6 1.1)\n");
     assert(L.multi_trips >= 2);       // two objects in one trip, repeatedly
     assert(L.deliveries >= 4);
     assert(L.halts == 0);
+    // linear-subtraction splitting: BOTH objects of a pair estimated correctly
+    for (int k = 0; k < 4; ++k)
+      if (L.skills[k].known)
+        assert(std::fabs(L.skills[k].mass_est - L.objs[k].mass) <
+               0.45 * std::fmax(L.objs[k].mass, 0.5));
   }
 
   std::puts("test_arm3d_lab: OK");

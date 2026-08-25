@@ -192,7 +192,7 @@ struct GlobalDyn {
       pinned = (resEma > 25.0) ? pinned + 1 : 0;
     }
     if (sat || exo) return;
-    if (worst > std::fmax(4.0, 8.0 * resEma) && cool == 0) { init(); cool = 40; ++resets; }
+    if (worst > std::fmax(4.0, 8.0 * resEma) && cool == 0) { soft_reset(); cool = 40; ++resets; }
     for (int r = 0; r < 3; ++r) {
       double e = tau_cmd[r] - pred[r];
       // NO forgetting (constants need none — declared changes re-open P via
@@ -209,6 +209,20 @@ struct GlobalDyn {
       for (int i = 0; i < P; ++i)
         for (int j = 0; j < P; ++j)
           Pm[r][i * P + j] = Pm[r][i * P + j] - Pp[i] * Pp[j] / den;
+    }
+  }
+
+  // SOFT reset for innovation breaches during work: reopen only the channels
+  // that plausibly changed (gravity + payload columns); keep the body's
+  // inertial/friction parameters TIGHT — a full reopen followed by weakly-
+  // exciting task data lets correlated body parameters alias (observed).
+  void soft_reset() {
+    for (int r = 0; r < 3; ++r) {
+      for (int i = 0; i < P * P; ++i) Pm[r][i] = 0;
+      for (int i = 0; i < P; ++i) {
+        bool gravity_or_payload = (i % 3 != 0 && i < 12) || i >= 9;
+        Pm[r][i * P + i] = gravity_or_payload ? 5.0 : 0.3;
+      }
     }
   }
 

@@ -175,6 +175,21 @@
         <button class="fbtn" id="f_mass">FAULT: payload ×2</button>
         <button class="fbtn danger" id="f_motor">FAULT: motor 5%</button>
       </div>
+      <div class="hint">scenario presets — one click rewrites the arena physics:</div>
+      <div class="btnrow">
+        <button class="fbtn" data-scn="earth">🌍 EARTH</button>
+        <button class="fbtn" data-scn="moon">🌙 MOON</button>
+        <button class="fbtn" data-scn="storm">🌪 STORM</button>
+        <button class="fbtn" data-scn="ice">🧊 ICE</button>
+      </div>
+    </details>
+
+    <details class="sec" open>
+      <summary>Inspector — selected entity</summary>
+      <div class="hint">click anything in the arena to inspect and tune it here</div>
+      <div id="inspector" style="display:flex;flex-direction:column;gap:7px">
+        <div class="hint">nothing selected</div>
+      </div>
     </details>
 
     <details class="sec" open>
@@ -443,6 +458,15 @@ const G={
     for(let r=0;r<3;++r) Y[r][12]=qd[r];
     return Y;
   },
+  softReset(){   // reopen only gravity+payload channels; body stays tight
+    for(let r=0;r<3;++r){
+      this.Pm[r].fill(0);
+      for(let i=0;i<GP;++i){
+        const gp=(i%3!==0&&i<12)||i>=9;
+        this.Pm[r][i*GP+i]=gp?5:0.3;
+      }
+    }
+  },
   payloadReset(p0=5){
     for(let r=0;r<3;++r) for(const i of [9,10,11]){
       this.th[r][i]=0;
@@ -464,7 +488,7 @@ const G={
       this.pinned=this.resEma>25?this.pinned+1:0;
     }
     if(sat||exo) return;
-    if(worst>Math.max(4,8*this.resEma)&&this.cool===0){ this.init(); this.cool=40; ++this.resets; }
+    if(worst>Math.max(4,8*this.resEma)&&this.cool===0){ this.softReset(); this.cool=40; ++this.resets; }
     for(let r=0;r<3;++r){
       const e=tau[r]-pred[r];
       if(Math.abs(e)<0.2) continue;      // dead zone: no drift on uninformative data
@@ -544,7 +568,7 @@ function objStep(o,dt){
   if(o.p[2]<=floorZ){
     o.p[2]=floorZ; o.v[2]=0;
     const slip=slipAt(o.p[0],o.p[1]);
-    const mu=slip?(o.shape===1?0.02:0.08):(o.shape===1?0.3:3.0);
+    const mu=slip?(o.shape===1?0.02:0.08):(o.shape===1?0.55:3.0);
     const dec=mu*Math.abs(g[2])*dt, vh=Math.hypot(o.v[0],o.v[1]);
     if(vh<=dec){ o.v[0]=o.v[1]=0; o.state='rest'; }
     else{ o.v[0]-=o.v[0]/vh*dec; o.v[1]-=o.v[1]/vh*dec; }
@@ -659,10 +683,10 @@ function simStep(){
   }
   if(ex.phase==='WEIGH'){
     ex.weighT+=DT;
-    if(ex.weighT>0.8){
+    if((ex.weighT>0.4&&G.resEma<0.45)||ex.weighT>1.5){
       const newest=ex.held[ex.held.length-1], sk=skills[newest];
       sk.snap=snapDelta();
-      sk.mass=Math.abs(sk.snap[0][1])/Math.max(env.gmag,0.5);
+      sk.mass=Math.hypot(sk.snap[0][1],sk.snap[0][2])/Math.max(env.gmag,0.5);
       sk.known=true;
       log(`learned the ${objs[newest].name}: ≈${sk.mass.toFixed(1)} kg — stored as a skill`,"ok");
       postPick();
@@ -688,7 +712,7 @@ function simStep(){
         if(ex.held.length===1){
           const sk0=skills[ex.held[0]];
           for(let r=0;r<3;++r) for(let k=0;k<3;++k) sk0.snap[r][k]=G.th[r][9+k];
-          sk0.mass=Math.abs(sk0.snap[0][1])/Math.max(env.gmag,0.5);
+          sk0.mass=Math.hypot(sk0.snap[0][1],sk0.snap[0][2])/Math.max(env.gmag,0.5);
           sk0.known=true;
         }
         ex.held.push(ex.cur); o.state='held'; arm.payload=heldMass();
@@ -711,8 +735,13 @@ function simStep(){
       if(ex.held.length===1){        // refresh the skill with mature parameters
         const sk=skills[ex.held[0]];
         for(let r=0;r<3;++r) for(let k=0;k<3;++k) sk.snap[r][k]=G.th[r][9+k];
-        sk.mass=Math.abs(sk.snap[0][1])/Math.max(env.gmag,0.5);
+        sk.mass=Math.hypot(sk.snap[0][1],sk.snap[0][2])/Math.max(env.gmag,0.5);
         sk.known=true;
+      } else if(ex.held.length===2){ // linearity splits the pair exactly
+        const s1=skills[ex.held[0]], s2=skills[ex.held[1]];
+        for(let r=0;r<3;++r) for(let k=0;k<3;++k) s2.snap[r][k]=G.th[r][9+k]-s1.snap[r][k];
+        s2.mass=Math.hypot(s2.snap[0][1],s2.snap[0][2])/Math.max(env.gmag,0.5);
+        s2.known=true;
       }
       ex.held.forEach((k,i)=>{
         const o=objs[k];
@@ -734,10 +763,15 @@ function simStep(){
     else { doHalt("target unreachable twice under current physics"); return; }
   }
 
-  let tau0=26*azErr-14*arm.qd0;
+  // yaw PI: the integral holds azimuth against constant tilt/wind torque on the
+  // yaw axis; anti-windup — integrate only near the target azimuth
+  if(Math.abs(azErr)<0.5) ex.iw0=Math.max(-22,Math.min(22,(ex.iw0||0)+9*azErr*DT));
+  else ex.iw0=(ex.iw0||0)*0.995;
+  let tau0=26*azErr+ex.iw0-14*arm.qd0;
   tau0=Math.max(-40,Math.min(40,tau0));
   const dp=Math.hypot(er,ez);
-  const vmag=Math.min(0.9,1.3*Math.sqrt(Math.max(dp,1e-9)));
+  const conf=1/(1+G.resEma);                     // dual-control: fast when sure
+  const vmag=Math.min(0.55+0.6*conf,(1+0.6*conf)*Math.sqrt(Math.max(dp,1e-9)));
   const vr=vmag*er/Math.max(dp,1e-9), vz=vmag*ez/Math.max(dp,1e-9);
   const J=jac(G.lens,arm.q);
   const Aq=J[0]*J[0]+J[1]*J[1]+J[2]*J[2]+0.01, B=J[0]*J[3]+J[1]*J[4]+J[2]*J[5],
@@ -1177,6 +1211,13 @@ function drawScene(){
       cx.stroke();
     }});
   }
+  if(sel){
+    const p=sel.t==='obj'?sel.o.p:sel.t==='zone'?[sel.z.x,sel.z.y,0.01]
+      :sel.t==='obst'?[sel.ob.x+sel.ob.w/2,sel.ob.y+sel.ob.d/2,0.01]:[platform.x,platform.y,platform.h];
+    cx.strokeStyle=css("--focus"); cx.lineWidth=2.5; cx.setLineDash([5,5]);
+    circlePath(p[0],p[1],(p[2]||0)+0.004,0.12+0.015*Math.sin(M.t*5)); cx.stroke();
+    cx.setLineDash([]);
+  }
   D.sort((a,b)=>b.d-a.d);
   for(const it of D) it.draw();
   // gravity arrow (screen-fixed)
@@ -1219,13 +1260,16 @@ cv.addEventListener("pointerdown",e=>{
     }
     // empty floor (or outside it) => the drag ROTATES the arena
     if(!pdrag) pdrag={t:'orbit',sx:e.clientX,sy:e.clientY,az:cam.az,el:cam.el};
+    else selectEntity(pdrag);        // clicking an entity also selects it
   }
   if(pdrag){ cv.setPointerCapture(e.pointerId); cv.style.cursor="grabbing"; }
 });
 cv.addEventListener("pointermove",e=>{
   if(!pdrag) return;
   if(pdrag.t==='orbit'){
-    cam.az=pdrag.az+(e.clientX-pdrag.sx)*0.008;
+    const naz=pdrag.az+(e.clientX-pdrag.sx)*0.008;
+    cam.azV=(naz-cam.az)*0.5;          // inertia
+    cam.az=naz;
     cam.el=Math.max(0.15,Math.min(1.35,pdrag.el+(e.clientY-pdrag.sy)*0.006));
     return;
   }
@@ -1250,6 +1294,70 @@ let autoOrbit=false;
 $("orbL").onclick=()=>{ cam.az-=0.35; };
 $("orbR").onclick=()=>{ cam.az+=0.35; };
 $("orbA").onclick=e=>{ autoOrbit=!autoOrbit; e.target.setAttribute("aria-pressed",autoOrbit); };
+
+// ---- selection + inspector ----
+let sel=null;
+function selectEntity(p){
+  if(p.t==='obj') sel={t:'obj',o:p.o};
+  else if(p.t==='zone') sel={t:'zone',z:p.z};
+  else if(p.t==='obst') sel={t:'obst',ob:p.ob};
+  else if(p.t==='plat') sel={t:'plat'};
+  buildInspector();
+}
+function buildInspector(){
+  const el=$("inspector");
+  if(!sel){ el.innerHTML='<div class="hint">nothing selected</div>'; return; }
+  if(sel.t==='obj'){
+    const o=sel.o, sk=skills[o.id];
+    el.innerHTML=`<div class="hint" style="color:var(--ink)">${OICON[o.shape]} <b>${o.name}</b>
+      · pos <span id="ins_pos"></span>
+      · ${sk.known?`skill: ≈${sk.mass.toFixed(1)} kg (${sk.uses} uses)`:'no skill yet'}</div>
+      <div class="slider"><label>mass</label><input type="range" id="ins_m" min="0.2" max="5" step="0.1" value="${o.mass}"><output id="ins_mo">${o.mass.toFixed(1)} kg</output></div>
+      <div class="slider"><label>size</label><input type="range" id="ins_s" min="0.03" max="0.1" step="0.005" value="${o.size}"><output id="ins_so">${(o.size*100).toFixed(1)} cm</output></div>`;
+    $("ins_m").oninput=e=>{ o.mass=+e.target.value; $("ins_mo").textContent=o.mass.toFixed(1)+" kg";
+      if(ex.held.includes(o.id)) arm.payload=heldMass(); refreshObjUI(); };
+    $("ins_s").oninput=e=>{ o.size=+e.target.value; $("ins_so").textContent=(o.size*100).toFixed(1)+" cm"; };
+  } else if(sel.t==='zone'){
+    const z=sel.z;
+    el.innerHTML=`<div class="hint" style="color:var(--ink)">${ZICON[z.type]} <b>${ZNAME[z.type]} zone</b> · pos <span id="ins_pos"></span></div>
+      <div class="slider"><label>radius</label><input type="range" id="ins_r" min="0.1" max="0.6" step="0.01" value="${z.r}"><output id="ins_ro">${z.r.toFixed(2)} m</output></div>
+      <div class="slider"><label>strength</label><input type="range" id="ins_st" min="${z.type===1?-8:0}" max="8" step="0.1" value="${z.s}" ${z.type===3?'disabled':''}><output id="ins_sto">${z.s.toFixed(1)}</output></div>
+      <div class="btnrow"><button class="fbtn danger" id="ins_del">REMOVE ZONE</button></div>`;
+    $("ins_r").oninput=e=>{ z.r=+e.target.value; $("ins_ro").textContent=z.r.toFixed(2)+" m"; refreshZoneUI(); };
+    $("ins_st").oninput=e=>{ z.s=+e.target.value; $("ins_sto").textContent=z.s.toFixed(1); };
+    $("ins_del").onclick=()=>{ zones.splice(zones.indexOf(z),1); refreshZoneUI(); sel=null; buildInspector(); };
+  } else if(sel.t==='obst'){
+    const ob=sel.ob;
+    el.innerHTML=`<div class="hint" style="color:var(--ink)">▦ <b>obstacle</b> · pos <span id="ins_pos"></span></div>
+      <div class="slider"><label>width</label><input type="range" id="ins_w" min="0.06" max="0.4" step="0.01" value="${ob.w}"><output id="ins_wo">${ob.w.toFixed(2)} m</output></div>
+      <div class="slider"><label>height</label><input type="range" id="ins_h" min="0.1" max="0.7" step="0.01" value="${ob.h}"><output id="ins_ho">${ob.h.toFixed(2)} m</output></div>
+      <div class="btnrow"><button class="fbtn danger" id="ins_del">REMOVE OBSTACLE</button></div>`;
+    $("ins_w").oninput=e=>{ ob.w=+e.target.value; ob.d=ob.w; $("ins_wo").textContent=ob.w.toFixed(2)+" m"; refreshObstUI(); };
+    $("ins_h").oninput=e=>{ ob.h=+e.target.value; $("ins_ho").textContent=ob.h.toFixed(2)+" m"; refreshObstUI(); };
+    $("ins_del").onclick=()=>{ obstacles.splice(obstacles.indexOf(ob),1); refreshObstUI(); sel=null; buildInspector(); };
+  } else {
+    el.innerHTML=`<div class="hint" style="color:var(--ink)">◎ <b>delivery platform</b> · pos <span id="ins_pos"></span></div>
+      <div class="slider"><label>radius</label><input type="range" id="ins_pr" min="0.1" max="0.3" step="0.01" value="${platform.r}"><output id="ins_pro">${platform.r.toFixed(2)} m</output></div>`;
+    $("ins_pr").oninput=e=>{ platform.r=+e.target.value; $("ins_pro").textContent=platform.r.toFixed(2)+" m"; };
+  }
+}
+function inspectorTick(){
+  const el=document.getElementById("ins_pos");
+  if(!el||!sel) return;
+  const p=sel.t==='obj'?sel.o.p:sel.t==='zone'?[sel.z.x,sel.z.y]:sel.t==='obst'?[sel.ob.x,sel.ob.y]:[platform.x,platform.y];
+  el.textContent=`(${p[0].toFixed(2)}, ${p[1].toFixed(2)})`;
+}
+// ---- scenario presets ----
+document.querySelectorAll("[data-scn]").forEach(b=>b.onclick=()=>{
+  const k=b.dataset.scn;
+  if(k==='earth'){ env.gmag=9.81; env.tilt=0; }
+  else if(k==='moon'){ env.gmag=1.62; env.tilt=0; }
+  else if(k==='storm'){ env.tilt=0.18; env.tiltAz=rng(0,6.283);
+    if(zones.length<4) zones.push({id:++zid,type:1,x:0,y:0,r:0.8,s:rng(-2.5,2.5)}); refreshZoneUI(); }
+  else if(k==='ice'){ if(zones.length<4) zones.push({id:++zid,type:3,x:0,y:0,r:1.0,s:1}); refreshZoneUI(); }
+  syncSliders(); M.ev++;
+  log(`scenario preset: ${k.toUpperCase()} — physics rewritten`,"ev");
+});
 
 // ================= main loop =================
 let lastWall=performance.now(), accum=0, stepCount=0;
@@ -1277,6 +1385,8 @@ function frame(){
   $("m_skill").innerHTML=skills.filter(s=>s.known).length+`<span class="un">/4</span>`;
   $("m_multi").textContent=M.multi||0;
   if(autoOrbit) cam.az+=0.0035;
+  if(!pdrag&&Math.abs(cam.azV||0)>0.0004){ cam.az+=cam.azV; cam.azV*=0.92; }
+  inspectorTick();
   $("m_val").innerHTML=(M.val*100).toFixed(0)+`<span class="un"> %</span>`;
   requestAnimationFrame(frame);
 }
