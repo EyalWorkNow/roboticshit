@@ -158,9 +158,9 @@ class Walker {
     }
     // ADAPTIVE envelope: the max climbable slope is what the IDENTIFIED friction
     // supports (tan(theta) <= mu). Learned on this terrain, applied to this climb.
-    if (s_ahead * dir() > 0.02 && s_ahead * dir() > 0.85 * mu_eff() && slips > 2) {
+    if (s_ahead > 0.02 && s_ahead > 0.85 * mu_eff() && slips > 2) {
       halted = true;
-      reason = "slope ahead needs tan(theta)~" + std::to_string(s_ahead * dir()).substr(0, 4) +
+      reason = "slope ahead needs tan(theta)~" + std::to_string(s_ahead).substr(0, 4) +
                " but the identified friction is only mu~" + std::to_string(mu_eff()).substr(0, 4) +
                " — unclimbable, outside the adaptive envelope";
       return;
@@ -316,7 +316,7 @@ class Walker {
     step_len = std::fmax(0.14, 0.32 * grip * (1.0 - 0.55 * std::fabs(slope_est)) *
                                 (wet ? 0.7 : 1.0));
     clearance = std::fmin(0.16, 0.06 + 1.4 * rough_est + (wet ? 0.05 : 0.0) +
-                                 0.35 * std::fmax(0.0, slope_est * dir()));
+                                 0.35 * std::fmax(0.0, slope_est));   // travel-signed already
     freq = wet ? 1.1 : (grip < 0.6 ? 1.2 : 1.5);
     vx_des_cap = std::fmax(0.18, 0.5 * grip * (wet ? 0.55 : 1.0) *
                                   (1.0 - 0.5 * std::fabs(slope_est)));
@@ -328,7 +328,12 @@ class Walker {
     // scouting via a virtual probe stride (kinematic reach test, not truth-free —
     // declared as the walker's "look where you step" proprioceptive probe)
     double a = T->height(x + dir() * 0.15), b = T->height(x + dir() * 0.45);
-    return (b - a) / 0.30 * (dir() >= 0 ? 1 : -1) * (dir() >= 0 ? 1 : -1);
+    // sample offsets already carry dir(): the result is TRAVEL-SIGNED
+    // (positive = uphill in the direction of walking) for both directions —
+    // no further sign correction, and callers must NOT multiply by dir()
+    // again (doing so silenced the unclimbable halt when walking leftward:
+    // 31k slips, no halt — verified repro, gate W8)
+    return (b - a) / 0.30;
   }
 };
 

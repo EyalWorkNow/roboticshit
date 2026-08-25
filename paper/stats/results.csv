@@ -1,17 +1,17 @@
 experiment,metric,n,mean_or_rate,sd,min,max
-A1,workspace sweep valid [%],50,96.260000,1.860546,93.000000,99.500000
+A1,workspace sweep valid [%],50,95.960000,2.142476,92.000000,100.000000
 A1,covariance resets in 20 s work,50,0.000000,0.000000,0.000000,0.000000
-A2,relative mass error [%],50,2.651259,0.465807,1.645168,3.629207
+A2,relative mass error [%],50,2.960328,0.451297,2.178741,4.058860
 A2,within 25% of truth,50,1.0000,,,
-A3,recovery time to res<0.45 [s],50,5.586000,3.203188,1.000000,17.188000
-A3,deliveries in next 60 s,50,16.560000,3.051664,10.000000,22.000000
+A3,recovery time to res<0.45 [s],50,6.031880,3.265542,1.000000,15.528000
+A3,deliveries in next 60 s,50,16.160000,2.794747,10.000000,22.000000
 A3,false halts,50,0.0000,,,
 A4,halted (no unsafe operation),50,1.0000,,,
 A4,halt names the envelope,50,1.0000,,,
-A4,time to halt [s],50,7.398720,0.437422,6.332000,7.886000
+A4,time to halt [s],50,7.421160,0.450475,6.334000,7.886000
 B1,task success (err<8 cm, no halt),50,1.0000,,,
 B1,placement error on success [mm],50,12.885564,11.439784,1.053405,41.335045
 C,(a) per-joint local: valid [%],50,0.780000,0.615779,0.000000,3.000000
 C,(b) qdd-space MIMO: valid [%],50,0.320000,0.437526,0.000000,1.500000
-C,(c) torque-space global: valid [%],50,96.920000,1.553009,92.500000,100.000000
+C,(c) torque-space global: valid [%],50,96.750000,1.712052,91.500000,100.000000
 C,(a) sign flips / 60 local fits,50,18.560000,1.033322,16.000000,20.000000

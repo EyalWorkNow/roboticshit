@@ -228,7 +228,9 @@ struct GlobalDyn {
     for (int r = 0; r < 3; ++r) {
       for (int i = 0; i < P * P; ++i) Pm[r][i] = 0;
       for (int i = 0; i < P; ++i) {
-        bool gravity_or_payload = (i % 3 != 0 && i < 12) || i >= 9;
+        // friction (i==12) stays TIGHT with the body params — the unbounded
+      // 'i >= 9' swept it into the loose bucket (verified repro: Pm[fric]=5.0)
+      bool gravity_or_payload = (i % 3 != 0 && i < 12) || (i >= 9 && i < 12);
         Pm[r][i * P + i] = gravity_or_payload ? 5.0 : 0.3;
       }
     }

@@ -159,6 +159,23 @@ int main() {
     assert(W.self_goals >= 2 && visited > 15);   // it explored on its own
     assert(ok && W.falls == 0);                  // the user goal rides on known ground
   }
+  // ---- W8 MIRRORED W4: the same icy hill approached from the EAST walking
+  //      WEST — the halt must be direction-independent (regression gate for
+  //      the travel-sign double-multiplication bug: 31k slips, no halt) ----
+  {
+    Terrain T;
+    T.raise(3.0, 1.4, 0.55);
+    T.set_mu(3.0, 1.6, 0.12);
+    Walker W(&T);
+    W.x = 6.5; W.z = T.height(6.5) + 0.5;
+    W.goals = {0.5};
+    bool ok = run_to_goal(W, 90);
+    std::printf("W8 icy hill westward: reached=%d slips=%d halted=%d\n  reason='%s'\n",
+                ok, W.slips, W.halted, W.reason.c_str());
+    assert(!ok);
+    assert(W.slips > 0 && W.slips < 5000);   // learned, not thrashing forever
+    assert(W.halted && W.reason.find("unclimbable") != std::string::npos);
+  }
   std::puts("test_walker: OK");
   return 0;
 }

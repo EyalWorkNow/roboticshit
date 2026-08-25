@@ -1654,7 +1654,7 @@ function onStride(){
   }
   const wet=W.cwHat&gt;2, grip=Math.min(1,muEff()/0.8);   // memory pre-adapts
   W.stepLen=Math.max(0.14,0.32*grip*(1-0.55*Math.abs(W.slopeEst))*(wet?0.7:1));
-  W.clear=Math.min(0.16,0.06+1.4*W.roughEst+(wet?0.05:0)+0.35*Math.max(0,W.slopeEst*dir()));
+  W.clear=Math.min(0.16,0.06+1.4*W.roughEst+(wet?0.05:0)+0.35*Math.max(0,W.slopeEst));
   W.freq=wet?1.1:(grip&lt;0.6?1.2:1.5);
   W.vcap=Math.max(0.18,0.5*grip*(wet?0.55:1)*(1-0.5*Math.abs(W.slopeEst)));
   W.lean=0.35*W.slopeEst*dir();
@@ -1715,8 +1715,8 @@ function step(){
     halt(`terrain slope ahead ~${(Math.atan(Math.abs(sAhead))*57.3)|0}° exceeds the declared climbing envelope`);
     return;
   }
-  if(sAhead*dir()&gt;0.02&amp;&amp;sAhead*dir()&gt;0.85*muEff()&amp;&amp;W.slips&gt;2){
-    halt(`slope ahead needs tan(θ)≈${(sAhead*dir()).toFixed(2)} but the identified friction is only μ̂≈${muEff().toFixed(2)} — unclimbable`);
+  if(sAhead&gt;0.02&amp;&amp;sAhead&gt;0.85*muEff()&amp;&amp;W.slips&gt;2){   // sAhead is travel-signed already
+    halt(`slope ahead needs tan(θ)≈${sAhead.toFixed(2)} but the identified friction is only μ̂≈${muEff().toFixed(2)} — unclimbable`);
     return;
   }
   const depth=ter.water-th_(look);
