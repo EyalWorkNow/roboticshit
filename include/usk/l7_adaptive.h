@@ -153,7 +153,8 @@ struct DynResult {
 inline DynResult l7_execute_dynamic(const TaskProgram& P0, DynamicWorld& W, Ledger& L,
                                     const std::function<void(int, DynamicWorld&)>& event_at,
                                     const DynConfig& cfg = {}) {
-  DynResult R{ExecResult::Success};
+  DynResult R;
+  R.status = ExecResult::Success;
   AdaptiveCtl ctl;
   ctl.init();
   TaskProgram P = P0;

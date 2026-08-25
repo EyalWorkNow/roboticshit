@@ -222,18 +222,12 @@ inline ScrewFit fit_screw(const std::vector<SE3>& rel_motions,
                           double residual_tol = 0.05, double w_ratio = 1e-2) {
   // stack xi_k = Log(DX_k) in R^6; dominant eigenvector of sum xi xi^T is the screw
   double S[36] = {};
-  double wmag = 0, vmag = 0;
-  int n = 0;
   for (const auto& X : rel_motions) {
     Twist t = se3_log(X);
     double xi[6] = {t.w.x, t.w.y, t.w.z, t.v.x, t.v.y, t.v.z};
     for (int i = 0; i < 6; ++i)
       for (int j = 0; j < 6; ++j) S[i * 6 + j] += xi[i] * xi[j];
-    wmag += norm(t.w);
-    vmag += norm(t.v);
-    ++n;
   }
-  wmag /= n; vmag /= n;
   // deterministic power iteration for the dominant eigenvector
   double u[6] = {1, 1, 1, 1, 1, 1};
   for (int it = 0; it < 100; ++it) {

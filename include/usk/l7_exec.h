@@ -105,7 +105,8 @@ inline void hash_cmd(uint64_t& h, const Twist& c) {
 
 inline ExecResult l7_execute(const TaskProgram& P0, KinematicWorld& W, Ledger& L,
                              const ExecConfig& cfg = {}) {
-  ExecResult R{ExecResult::Success};
+  ExecResult R;
+  R.status = ExecResult::Success;
   R.cmd_hash = 1469598103934665603ull;  // FNV offset basis
   TaskProgram P = P0;                    // fork rewrites terminal facts locally
   if (P.max_frame >= 2 && P.max_frame - 2 >= static_cast<int>(W.obj.size())) {

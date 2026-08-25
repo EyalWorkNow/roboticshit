@@ -1,15 +1,36 @@
-# USK — Universal Sensorimotor Kernel
+# USK — one-shot sensorimotor task acquisition
 
-Full architecture and engineering plan: [USK_SPEC.md](USK_SPEC.md).
+A C++20, header-only reference implementation of a sensorimotor engine that
+acquires manipulation and locomotion behaviors **without pretraining**: it
+identifies its own body and the ambient physics online, compiles tasks from a
+**single demonstration**, remembers what it learned per object and per terrain
+region, schedules its own practice when uncertain, and **halts honestly with a
+named reason** instead of acting outside its declared validity envelope.
 
-This repo currently implements roadmap weeks 1–2 (spec §11):
+Every claimed behavior has a falsifying test; everything replays bit-exactly
+(counter-based RNG). 16 gate suites run in CI. MIT licensed.
 
-- `include/usk/philox.h` — Philox4x32-10 counter RNG, the determinism substrate (§7.6)
-- `include/usk/se3.h` — fp64 SE(3)/SO(3) Exp/Log with small-angle series and a
-  Shepperd-quaternion Log branch, uniformly accurate incl. θ≈π (§5.1, §7.5)
-- `tests/` — known-answer + bit-replay gates; wk-2 kill criterion (round-trip < 1e-12) enforced
+## Try the simulators (no build needed)
 
-Build & test (host-only; CUDA device builds are Linux-rig-only, gated by `-DUSK_CUDA=ON`):
+Everything in `demo/` is a self-contained HTML page — an in-browser port of the
+C++ reference (illustrative; the C++ suites are the audited numbers).
+
+```sh
+python3 demo/serve.py        # then open http://localhost:8600/usk_lab.html
+```
+
+or just open `demo/usk_lab.html` directly in any modern browser.
+
+| Page | What it shows |
+|---|---|
+| `usk_lab.html` | **Start here.** Both worlds in one page with a switcher |
+| `usk_arena3d.html` | 3-D articulated arm: online identification, skill memory, multi-carry, 2/4-finger grasp, physics presets (EARTH/MOON/STORM/ICE), self-practice |
+| `usk_walker.html` | Terrain walker: sculpt hills/ice/water live, goal flags, friction/drag identified through its own feet, terrain memory, autonomous patrol |
+| `usk_physics_gauntlet.html` | 2-D lab: adaptive physics gauntlet + **teach-by-dragging** (drag one demo, it compiles and replays in a relocated scene) |
+
+## Build & test the C++ reference
+
+With CMake (≥ 3.20):
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -17,4 +38,52 @@ cmake --build build -j
 ctest --test-dir build --output-on-failure
 ```
 
-L0 transport onward is rig-dependent and lands per the §11 schedule.
+Without CMake — any C++20 compiler is enough:
+
+```sh
+mkdir -p build
+for t in tests/test_*.cpp; do
+  c++ -std=c++20 -O2 -Iinclude -Itests "$t" -o "build/$(basename "$t" .cpp)"
+done
+for t in build/test_*; do "$t" || break; done
+```
+
+No external dependencies. Tested with clang (macOS) and g++ (Linux CI).
+Multi-seed statistics for the papers: `tools/paper_stats.cpp` (see `paper/`).
+
+## What's inside
+
+```
+include/usk/
+  philox.h        deterministic counter RNG          se3.h        fp64 SE(3) Exp/Log
+  sim.h           mock rig                           l1_embodiment.h  self-discovery
+  l2_geometry.h   SE(3) EKF + contact detection      l3_vsa.h     FHRR symbolic layer
+  l4_invariants.h single-demo segmentation + frames  l5_ledger.h  append-only fact ledger
+  l6_compiler.h   demo -> task program, named refusals  l7_exec.h / l7_adaptive.h  executives
+  arm.h / arm_lab.h        planar 3R arm + 2-D lab (exact RNE dynamics)
+  arm_teach.h              teach-by-dragging -> L4/L5/L6 pipeline
+  arm3d.h / arm3d_lab.h    yaw+3R arm, torque-space global identification
+                           (Slotine-Li), skill memory, self-practice, safe halt
+  walker.h                 terrain-adaptive walker: friction cone, water drag,
+                           terrain memory, autonomous exploration, adaptive envelope
+tests/            16 gate suites (every mechanism has a test built to falsify it)
+demo/             browser ports of the above + serve.py
+paper/            two paper drafts + N=50 statistics + verified related work
+USK_SPEC.md       full architecture spec       PROGRESS.md   engineering log (Hebrew)
+```
+
+## Design rules that run through everything
+
+- **Identification over assumption**: gravity, gains, friction, payload mass,
+  ground friction, water drag — all identified through the robot's own
+  sensors/actions, never read from the world model.
+- **Declared envelopes + honest halts**: outside its validated region the
+  system stops and names the violated clause ("identified motor gain ~0.03x of
+  calibration — outside the declared gain envelope"), never improvises.
+- **Causal gating**: payload columns freeze when the hand is empty; contact
+  with a declared obstacle is an explained observation, not an anomaly.
+- **Memory**: object skills (identified parameter snapshots, composable by
+  linearity) and terrain regions (per-cell friction learned from slips)
+  are retrieved on re-encounter — no re-learning, no re-weighing.
+- **Determinism**: identical seeds give bit-identical runs; the executive
+  stamps a replay hash over its decision stream.
