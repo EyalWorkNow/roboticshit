@@ -158,9 +158,12 @@ int main() {
     L.fingers = 4;
     for (int i = 0; i < 15000; ++i) L.step(0.002);          // settle into work
     int d0 = L.deliveries;
-    L.A.pl.gain[0] = 0.72; L.A.pl.gain[1] = 0.75; L.A.pl.gain[2] = 0.78;
-    L.A.gain0 = 0.8; L.A.pl.fric *= 2.2;
-    L.A.gmag = 6.0; L.A.tilt = 0.18;
+    // harsher than before: the grip-load careful-carry (physical grasp) lowers
+    // task demands, so a mild change no longer limps — push further inside the
+    // envelope edge to re-create the excitation-poor plateau
+    L.A.pl.gain[0] = 0.68; L.A.pl.gain[1] = 0.70; L.A.pl.gain[2] = 0.70;
+    L.A.gain0 = 0.8; L.A.pl.fric *= 3.4;
+    L.A.gmag = 5.6; L.A.tilt = 0.2;
     // sample the recovery floor: the instantaneous resEma at the end is flaky
     // (payload attach/release inject declared 2.0-spikes) — what matters is
     // that the model RETURNED to the healthy band after its own practice

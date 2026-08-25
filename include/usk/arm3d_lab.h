@@ -279,6 +279,10 @@ class Lab3D {
     double dp = std::hypot(er, ez);
     double conf = 1.0 / (1.0 + G.resEma);          // model confidence in [0,1]
     double vcap = 0.55 + 0.6 * conf;               // aggressive only when sure
+    if (n_held_ > 0) {                              // careful when the grip strains
+      double head = 1.6 - 1.5 * grip_load_;
+      vcap *= std::fmax(0.22, std::fmin(1.0, head));
+    } else grip_load_ *= 0.995;
     double vmag = std::fmin(vcap, (1.0 + 0.6 * conf) * std::sqrt(std::fmax(dp, 1e-9)));
     double vr = vmag * er / std::fmax(dp, 1e-9), vz = vmag * ez / std::fmax(dp, 1e-9);
     double J[6];
@@ -326,20 +330,46 @@ class Lab3D {
       double az2 = J[3]*qdd_m[0]+J[4]*qdd_m[1]+J[5]*qdd_m[2];
       a_load += std::hypot(ar, az2);
       a_ema_ = 0.98 * a_ema_ + 0.02 * a_load;
-      double need = held_mass() * a_ema_;
-      if (phase != WEIGH && need > grip_force * (fingers / 2.0)) {
-        auto& o = objs[held_[--n_held_]];
-        o.state = Obj3::Free; o.p = e2; o.p.z -= 0.02; o.v = {0, 0, 0};
-        A.pl.payload = held_mass(); ++slips;
-        G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0); pay_cool_ = 400;
-        for (int r = 0; r < 3; ++r)     // keep the still-held objects' contribution
-          for (int k = 0; k < 3; ++k) G.th[r][9 + k] = 0;
-        if (n_held_ == 0 && phase == CARRY) { phase = REACH; seg_t_ = 0; }
-      } else {
-        for (int i = 0; i < n_held_; ++i) {
-          auto& o = objs[held_[i]];
-          o.p = {e2.x + 0.045 * i, e2.y, e2.z - 0.02};
-          o.v = {0, 0, 0};
+      // PHYSICAL GRASP: a held object is NOT glued to the EE — it is a free
+      // mass coupled through a finger spring-damper whose force is CLAMPED to
+      // the shared finger budget. Slip = the object really sliding in the
+      // grip; a drop = the coupling really torn (error beyond finger span).
+      Vec3d vee{0, 0, 0};
+      if (ee_prev_ok_) vee = {(e2.x - ee_prev_.x) / dt, (e2.y - ee_prev_.y) / dt,
+                              (e2.z - ee_prev_.z) / dt};
+      ee_prev_ = e2; ee_prev_ok_ = true;
+      const double kg_ = 900.0;                          // grip stiffness [N/m]
+      double Fmax = grip_force * (fingers / 2.0) / std::fmax(1, n_held_);
+      if (slip_cool2_ > 0) --slip_cool2_;
+      for (int i = 0; i < n_held_; ++i) {
+        auto& o = objs[held_[i]];
+        Vec3d anc{e2.x + 0.045 * i, e2.y, e2.z - 0.02};
+        Vec3d err{anc.x - o.p.x, anc.y - o.p.y, anc.z - o.p.z};
+        double cg = 2.0 * std::sqrt(kg_ * o.mass);       // ~critical damping
+        Vec3d F{kg_ * err.x + cg * (vee.x - o.v.x),
+                kg_ * err.y + cg * (vee.y - o.v.y),
+                kg_ * err.z + cg * (vee.z - o.v.z)};
+        double Fm = std::hypot(F.x, F.y, F.z);
+        grip_load_ = 0.97 * grip_load_ + 0.03 * (Fm / std::fmax(Fmax, 1e-6));
+        if (Fm > Fmax) {                                 // fingers at their limit
+          double sc = Fmax / Fm;
+          F.x *= sc; F.y *= sc; F.z *= sc;
+          if (slip_cool2_ == 0) { ++slips; slip_cool2_ = 40; }
+        }
+        Vec3d g = world_field(o.p);
+        o.v.x += (F.x / o.mass + g.x) * dt;
+        o.v.y += (F.y / o.mass + g.y) * dt;
+        o.v.z += (F.z / o.mass + g.z) * dt;
+        o.p.x += o.v.x * dt; o.p.y += o.v.y * dt; o.p.z += o.v.z * dt;
+        if (std::hypot(err.x, err.y, err.z) > 0.11) {    // torn out of the grip
+          o.state = Obj3::Free;
+          for (int k = i; k < n_held_ - 1; ++k) held_[k] = held_[k + 1];
+          --n_held_; --i;
+          A.pl.payload = held_mass(); ++slips;
+          G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0); pay_cool_ = 400;
+          for (int r = 0; r < 3; ++r)   // keep the still-held objects' contribution
+            for (int k = 0; k < 3; ++k) G.th[r][9 + k] = 0;
+          if (n_held_ == 0 && phase == CARRY) { phase = REACH; seg_t_ = 0; }
         }
       }
     }
@@ -368,6 +398,10 @@ class Lab3D {
   double last_practice_ = -100, cal_az_ = 0;
   bool have_cal0_ = false;
   double a_ema_ = 0, th_at_attach_[3][3] = {};
+  Vec3d ee_prev_{};
+  bool ee_prev_ok_ = false;
+  int slip_cool2_ = 0;
+  double grip_load_ = 0;
 
   double gauss() {
     double u1 = rng_.u01(), u2 = rng_.u01();
