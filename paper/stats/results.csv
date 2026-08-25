@@ -3,12 +3,12 @@ A1,workspace sweep valid [%],50,95.960000,2.142476,92.000000,100.000000
 A1,covariance resets in 20 s work,50,0.000000,0.000000,0.000000,0.000000
 A2,relative mass error [%],50,2.960328,0.451297,2.178741,4.058860
 A2,within 25% of truth,50,1.0000,,,
-A3,recovery time to res<0.45 [s],50,6.031880,3.265542,1.000000,15.528000
-A3,deliveries in next 60 s,50,16.160000,2.794747,10.000000,22.000000
+A3,recovery time to res<0.45 [s],50,5.616360,3.140088,1.000000,16.728000
+A3,deliveries in next 60 s,50,16.240000,2.638491,10.000000,20.000000
 A3,false halts,50,0.0000,,,
 A4,halted (no unsafe operation),50,1.0000,,,
 A4,halt names the envelope,50,1.0000,,,
-A4,time to halt [s],50,7.421160,0.450475,6.334000,7.886000
+A4,time to halt [s],50,7.578760,0.572240,6.534000,8.260000
 B1,task success (err<8 cm, no halt),50,1.0000,,,
 B1,placement error on success [mm],50,12.885564,11.439784,1.053405,41.335045
 C,(a) per-joint local: valid [%],50,0.780000,0.615779,0.000000,3.000000
