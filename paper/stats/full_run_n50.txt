@@ -1,0 +1,23 @@
+A1  one babble -> global validity (random gains/friction/gravity):
+  workspace sweep valid [%]          mean  96.2600  sd  1.8605  min  93.0000  max  99.5000  (n=50)
+  covariance resets in 20 s work     mean   0.0000  sd  0.0000  min   0.0000  max   0.0000  (n=50)
+A2  payload functional mass estimate (m ~ U[0.5,3.0] kg):
+  relative mass error [%]            mean   2.6513  sd  0.4658  min   1.6452  max   3.6292  (n=50)
+  within 25% of truth                50/50 = 100.0%
+A3  in-envelope plant change (gain/fric/gravity/tilt), hands-off:
+  recovery time to res<0.45 [s]      mean   5.5860  sd  3.2032  min   1.0000  max  17.1880  (n=50)
+  deliveries in next 60 s            mean  16.5600  sd  3.0517  min  10.0000  max  22.0000  (n=50)
+  false halts                        0/50 = 0.0%
+A4  out-of-envelope collapse (gain 0.03):
+  halted (no unsafe operation)       50/50 = 100.0%
+  halt names the envelope            50/50 = 100.0%
+  time to halt [s]                   mean   7.3987  sd  0.4374  min   6.3320  max   7.8860  (n=50)
+B1  ONE demo -> execution in a randomly relocated scene:
+  task success (err<8 cm, no halt)   50/50 = 100.0%
+  placement error on success [mm]    mean  12.8856  sd 11.4398  min   1.0534  max  41.3350  (n=50)
+C   model-class ablation (same plant, same single babble):
+  (a) per-joint local: valid [%]     mean   0.7800  sd  0.6158  min   0.0000  max   3.0000  (n=50)
+  (b) qdd-space MIMO: valid [%]      mean   0.3200  sd  0.4375  min   0.0000  max   1.5000  (n=50)
+  (c) torque-space global: valid [%] mean  96.9200  sd  1.5530  min  92.5000  max 100.0000  (n=50)
+  (a) sign flips / 60 local fits     mean  18.5600  sd  1.0333  min  16.0000  max  20.0000  (n=50)
+paper_stats: done (paper/stats/results.csv)

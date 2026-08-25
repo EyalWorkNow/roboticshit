@@ -1,0 +1,212 @@
+\documentclass[letterpaper, 10pt, conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{hyperref}
+
+\title{Zero-Shot Analytic Frame Inference for One-Shot Manipulation Task
+Acquisition Without Learned Components}
+
+\author{Eyal~Atiya\thanks{Independent researcher. Code, tests, and interactive
+demonstrations: \url{https://github.com/EyalWorkNow/roboticshit}.}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We show that for rigid-body geometric manipulation tasks, the task-relevant
+reference frames of a single kinesthetic demonstration can be inferred
+\emph{fully analytically} --- with zero learned components, zero training
+corpus, and zero per-task fine-tuning --- and compiled into a program that
+transfers to relocated and re-scattered scenes. The demonstration's SE(3)
+trajectory is segmented at contact events (contact cuts outrank kinematic
+cuts; a contact \emph{made} at a segment boundary is that segment's terminal
+constraint); each segment's terminal pose is expressed in every candidate
+frame (world, end-effector, per-object, fixture) and the frame in which the
+terminal is most invariant is selected under an explicit
+contact$>$object$>$world preference order; residual ambiguity is not resolved
+silently but recorded as sibling hypotheses in an append-only fact ledger with
+a deterministic fork-resolution policy at execution time. Across $N{=}50$
+randomly re-scattered scenes, a single scripted demonstration of a
+pick-and-place task executes with $100\%$ success and $12.9 \pm 11.4$\,mm
+placement error; a stacking demonstration transfers with its carry frame
+correctly bound to the moved base object. We position this against
+learning-based one-shot systems (IMOP, TReF-6, ManiLong-Shot): our method
+requires no offline task corpus and yields a fully auditable decision trail,
+at the cost of narrower demonstrated task classes and no hardware validation
+yet --- a trade we state plainly and argue is the interesting corner of the
+design space.
+\end{abstract}
+
+\section{Introduction}
+One-shot imitation systems increasingly follow a common recipe: learn (or
+pretrain) a component that predicts which parts of a scene are invariant or
+task-relevant, then transfer a single demonstration through it. We ask the
+complementary question: \emph{how far does pure geometry go?} For the class of
+rigid-body geometric tasks --- pick, place, stack, deliver, where success is a
+pose relation between rigid bodies --- we show a fully analytic pipeline
+suffices, and that removing the learned component buys three properties that
+are hard to retrofit: no training corpus of any kind, bit-exact replayable
+decisions, and refusals with named reasons instead of silent
+misgeneralization.
+
+\textbf{Scope, stated up front.} Rigid-body geometric tasks only; no
+deformables, no fluids, no semantic or visual task specification (objects are
+tracked entities, not pixels); demonstrations in this paper are clean scripted
+trajectories --- robustness to noisy human demonstrations is future work, not
+a claim (Sec.~\ref{sec:limits}); all execution is in a deterministic
+host-reference simulation with a torque-controlled arm, not on hardware.
+
+\section{Related Work}
+\textbf{IMOP}~\cite{imop} (RSS 2024) learns invariant state-space regions with
+a network trained offline on 18 RLBench tasks, then matches regions between
+demonstration and test scene; no per-task fine-tuning, strong breadth,
+sim-to-real shown. Our delta: the invariance detector itself is analytic ---
+no offline task corpus at all.
+\textbf{TReF-6}~\cite{tref6} infers a single 6-DoF task-relevant frame from
+trajectory geometry, then grounds it semantically with a VLM and Grounded-SAM
+and parameterizes a DMP. Our delta: one frame \emph{per contact-delimited
+segment} rather than per task; an explicit preference order with recorded
+sibling ambiguity rather than a single inferred frame; no vision-language
+dependency; compiled contact-terminal programs rather than DMPs.
+\textbf{ManiLong-Shot}~\cite{manilong} (AAAI 2026) decomposes long-horizon
+tasks at interaction events --- the same instinct as our contact-cut rule ---
+with learned primitives and real-robot validation.
+\textbf{VSA background.} The symbolic layer binding segment facts uses
+standard FHRR operations~\cite{kleyko1,neubert}; the only implementation note
+of independent interest is that fractional-power-encoding bandwidth must be
+$2\times$ the tolerance band (sinc-zero analysis, spec \S5.12).
+
+\begin{table*}[t]
+\centering
+\caption{Positioning against the closest one-shot systems. Honest entries; we lose the last two columns today.}
+\label{tab:compare}
+\begin{tabular}{lcccccc}
+\toprule
+ & Training data & Fine-tune & Learned components & Audit trail & Task breadth shown & Hardware \\
+\midrule
+IMOP & 18 RLBench tasks & none & invariance network & attention maps & 18+22 RLBench & sim-to-real \\
+TReF-6 & none (VLM+SAM pretrained) & none & VLM + Grounded-SAM & interpretable frame & tabletop, sim+real & yes \\
+ManiLong-Shot & 10 short tasks & none & primitives + VLM & primitive sequence & 20 long-horizon & yes \\
+\textbf{Ours} & \textbf{none} & \textbf{none} & \textbf{none} & \textbf{ledger + named refusals + bit-exact replay} & pick/place/stack & no \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Method}
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=3mm and 6mm,
+  box/.style={draw, rounded corners=1pt, align=center, font=\scriptsize,
+              inner sep=3pt, minimum width=2.4cm}]
+\node[box] (l1) {L1--L2: embodiment +\\SE(3) state, contact detect};
+\node[box, below=of l1] (l4) {L4: contact-cut segmentation,\\per-segment frame invariants};
+\node[box, below=of l4] (l5) {L5: append-only fact ledger,\\sibling ambiguity, forks};
+\node[box, below=of l5] (l6) {L6: compiler $\to$ frame-relative\\terminal program, named refusals};
+\node[box, below=of l6] (l7) {L7: adaptive executive,\\safe halt, replay hash};
+\draw[-{Stealth}] (l1) -- (l4);
+\draw[-{Stealth}] (l4) -- (l5);
+\draw[-{Stealth}] (l5) -- (l6);
+\draw[-{Stealth}] (l6) -- (l7);
+\end{tikzpicture}
+\caption{Layer stack (subset of the repository's L0--L8 used here).}
+\label{fig:stack}
+\end{figure}
+
+\subsection{Contact-delimited segmentation}
+The demonstrated trajectory is cut where the contact set changes; kinematic
+(speed-minimum) cuts are used only where no contact cut exists. A contact
+\emph{made} at a boundary --- as opposed to one merely persisting --- is
+recorded as that segment's terminal constraint; the grip state derives from
+end-effector contact pairs, and standing contacts never re-derive grip
+actions (each rule exists because a falsifying test failed without it).
+
+\subsection{Frame selection by invariance}
+For segment $\sigma_i$ with terminal pose $T_i$, and candidate frames
+$\{\mathcal{F}_k\}$ (world, end-effector, per-object, fixture), the terminal
+is re-expressed as $T_i^{(k)} = \mathcal{F}_k^{-1} T_i$. The selected frame
+minimizes the terminal's variation under the demonstration's own motion,
+subject to a fixed preference order contact $>$ object $>$ world (ties and
+near-ties are \emph{not} broken silently: both hypotheses enter the ledger as
+siblings). Because selection is a deterministic function of trajectory
+geometry, the same demonstration always compiles to the same program, and a
+wrong frame choice is a reproducible, inspectable fact --- not a sampling
+artifact.
+
+\subsection{Compilation and execution}
+The compiler emits a sequence of frame-relative terminal clauses with grip
+actions derived from contact semantics; unsupported structures are refused
+with named reasons. The executive tracks each clause in its frame at run
+time (so a moved target is followed), and halts honestly --- with the
+violated clause named --- rather than improvising outside its declared
+envelope. Execution-time slack for held-object clauses inherits $2\times$ the
+tolerance of the terminal clause that created them (a design rule found by a
+failing stacking test).
+
+\section{Experiments}
+$N{=}50$ seeds; each seed re-scatters all objects and the platform uniformly
+in the reachable annulus; the executing arm re-identifies its own dynamics
+from one babble episode before each run (no shared state with the
+demonstration). Tool: \texttt{tools/paper\_stats.cpp} (B1); single-seed
+structural audits in \texttt{tests/test\_arm\_teach.cpp}.
+
+\begin{table}[h]
+\centering
+\caption{One scripted demonstration $\to$ relocated-scene execution.}
+\begin{tabular}{lr}
+\toprule
+Task success (err $<$ 8\,cm, no halt) & $50/50$ \\
+Placement error & $12.9 \pm 11.4$\,mm (min 1.1, max 41.3) \\
+Stacking: carry frame follows moved base & yes (audited) \\
+Determinism: identical seeds & bit-identical results \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Structural audits verify the \emph{reason} for generalization, not just the
+outcome: the compiled deliver-task program provably binds its carry terminal
+to the platform frame, and the stack-task program to the base object's frame
+--- so when either moves, the program follows it by construction.
+
+\section{Reproducibility}
+Counter-based RNG (Philox4x32-10) end to end; the executive stamps an FNV
+replay hash over its decision stream; 16 CI gate suites in which every claimed
+behavior has a falsifying test. The interactive browser demonstrations are
+declared \emph{ports} of the audited C++ reference --- illustrative, not
+evidential; only C++ suite numbers are cited here.
+
+\section{Limitations}\label{sec:limits}
+Demonstrations are clean scripted trajectories (a ``ghost hand''); noisy human
+input is untested and its segmentation thresholds would likely need
+revisiting. Rigid-body geometric tasks only; entity tracking is assumed
+(no perception); task breadth demonstrated is narrow (pick/place/stack and
+arm deliveries) relative to RLBench-scale evaluations; no hardware. The
+comparison in Table~\ref{tab:compare} is qualitative; a matched-task
+quantitative comparison against IMOP's public code is the clear next step.
+
+\section*{AI-Usage Disclosure}
+AI coding assistants (Anthropic Claude) were used for code implementation and
+manuscript drafting under the author's direction; all technical claims are
+backed by the automated falsification-test suite and multi-seed statistics
+pipeline, re-runnable bit-exactly from the public repository.
+
+\begin{thebibliography}{9}
+\bibitem{imop} X.~Zhang and A.~Boularias, ``One-shot imitation learning with
+invariance matching for robotic manipulation,'' \emph{RSS}, 2024.
+arXiv:2405.13178.
+\bibitem{tref6} Y.~Ding, S.~Wang, and T.~Fitzgerald, ``TReF-6: Inferring
+task-relevant frames from a single demonstration for one-shot skill
+generalization,'' arXiv:2509.00310, 2025.
+\bibitem{manilong} ``ManiLong-Shot: Interaction-aware one-shot imitation
+learning for long-horizon manipulation,'' \emph{AAAI}, 2026. arXiv:2512.16302.
+\bibitem{kleyko1} D.~Kleyko et al., ``A survey on hyperdimensional computing
+aka vector symbolic architectures,'' Parts I--II, \emph{ACM Computing
+Surveys}, 2022--23.
+\bibitem{neubert} P.~Neubert, S.~Schubert, and P.~Protzel, ``An introduction
+to hyperdimensional computing for robotics,'' \emph{KI --- K\"unstliche
+Intelligenz}, 33:319--330, 2019.
+\end{thebibliography}
+
+\end{document}

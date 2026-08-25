@@ -206,7 +206,11 @@ class Lab3D {
           for (int r = 0; r < 3; ++r)
             for (int i = 0; i < GlobalDyn::P; ++i) th_cal0_[r][i] = G.th[r][i];
           have_cal0_ = true;
-        } else if (worst < 0.55 || worst > 1.8) {
+        } else if (worst < 0.15 || worst > 1.8) {
+          // threshold placement (multi-seed evidence, tools/paper_stats.cpp A3/A4):
+          // true collapse measures 0.02-0.03x; short practice bursts on an
+          // in-envelope plant measure down to 0.37x (short-episode excitation
+          // bias) — 0.15 sits between the clusters with ~2.5x margin each way
           do_halt("identified motor gain ~" + std::to_string(worst).substr(0, 4) +
                   "x of calibration — outside the declared gain envelope");
           return false;
