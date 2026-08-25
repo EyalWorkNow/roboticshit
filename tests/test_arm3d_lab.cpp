@@ -40,6 +40,14 @@ using namespace usk;
 const double dt = 0.002;
 
 static void run(Lab3D& L, double s) { for (int i = 0; i < int(s / dt); ++i) L.step(dt); }
+// step until a SETTLED state (nothing held, identifier quiet) before sweeping —
+// mid-reconvergence is a transition, not the model's steady quality
+static void settle(Lab3D& L) {
+  for (int i = 0; i < int(20 / dt); ++i) {
+    L.step(dt);
+    if (L.n_held() == 0 && L.G.resEma < 0.4) return;
+  }
+}
 
 int main() {
   // ---- L1 nominal ----
@@ -47,6 +55,7 @@ int main() {
     Lab3D L(41);
     Rng srng(999);
     run(L, 70);
+    settle(L);
     double frac = lab_sweep(L, srng);
     std::printf("L1: %d deliveries, %d misses, %d slips, %d halts, %d resets, sweep %.0f%%\n",
                 L.deliveries, L.misses, L.slips, L.halts, L.G.resets, frac * 100);
@@ -94,6 +103,36 @@ int main() {
     std::printf("L4: after resume %d deliveries (was %d)\n", L.deliveries, before);
     assert(L.deliveries > before);
   }
+  // ---- L5: cognitive skill memory — remembered objects handled instantly ----
+  {
+    Lab3D L(46);
+    run(L, 60);                       // first encounters: weighing required
+    int skips1 = L.weigh_skips, deliv1 = L.deliveries;
+    run(L, 60);                       // arena re-randomized; SAME objects return
+    int skips2 = L.weigh_skips - skips1, deliv2 = L.deliveries - deliv1;
+    int known = 0;
+    for (const auto& s : L.skills) known += s.known;
+    std::printf("L5 skills: %d objects remembered; 2nd-hour weigh-skips %d (1st %d), "
+                "deliveries %d vs %d; est masses:", known, skips2, skips1, deliv2, deliv1);
+    for (const auto& s : L.skills) std::printf(" %.2f", s.mass_est);
+    std::printf(" (true 1.5 0.8 2.6 1.1)\n");
+    assert(known == 4);               // every handled object left a skill behind
+    assert(skips2 >= 3);              // later encounters retrieve instead of re-weighing
+    assert(deliv2 >= deliv1);         // experience never makes it slower
+    assert(std::fabs(L.skills[1].mass_est - L.objs[1].mass) < 0.4);
+  }
+  // ---- L6: multi-carry — 4 fingers deliver two objects per trip ----
+  {
+    Lab3D L(47);
+    L.fingers = 4;
+    run(L, 80);
+    std::printf("L6 multi-carry: %d trips, %d multi-trips, %d deliveries\n",
+                L.trips, L.multi_trips, L.deliveries);
+    assert(L.multi_trips >= 2);       // two objects in one trip, repeatedly
+    assert(L.deliveries >= 4);
+    assert(L.halts == 0);
+  }
+
   std::puts("test_arm3d_lab: OK");
   return 0;
 }

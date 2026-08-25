@@ -26,10 +26,24 @@ struct Obj3 {
 struct Zone3 { int type; double x, y, r, s; };        // 0 well,1 wind(x),2 visc,3 slip
 struct Obst3 { double x, y, w, d, h; };               // axis-aligned box on the floor
 
+// Skill memory — the honest "grows with every action" mechanism: on each
+// successful handling, the identified PAYLOAD-COLUMN parameters of that object
+// are snapshotted (linearity makes them per-object composable: with two objects
+// held, contributions ADD). On the next encounter the snapshot is injected
+// straight into the model: no weigh pause, no reconvergence hole — cognitive
+// retrieval of "how this object carries", measured and gated.
+struct Skill {
+  bool known = false;
+  double mass_est = 0;
+  double snap[3][3] = {};      // payload columns (9..11) per row
+  int uses = 0;
+};
+
 class Lab3D {
  public:
   Arm3D A;
   GlobalDyn G;
+  Skill skills[4];
   std::vector<Obj3> objs;
   std::vector<Zone3> zones;
   std::vector<Obst3> obstacles;
@@ -39,6 +53,7 @@ class Lab3D {
   double noise = 0.004;
 
   int deliveries = 0, misses = 0, slips = 0, halts = 0;
+  int weigh_skips = 0, trips = 0, multi_trips = 0;
   double t = 0;
   bool halted = false;
   std::string halt_reason;
@@ -103,6 +118,12 @@ class Lab3D {
   }
 
   double capture_radius() const { return fingers == 4 ? 0.14 : 0.10; }
+  int capacity() const { return fingers == 4 ? 2 : 1; }
+  double held_mass() const {
+    double m = 0;
+    for (int i = 0; i < n_held_; ++i) m += objs[held_[i]].mass;
+    return m;
+  }
   // FORCE-based grasp model: required force = m(|g|+|a_ee|) vs max grip force.
   // Static holds of ordinary objects are safe; heavy objects moved hard exceed
   // the 2-finger budget and slip; 4 fingers double it.
@@ -161,7 +182,15 @@ class Lab3D {
 
     if (phase == WEIGH) {
       weigh_t_ += dt;
-      if (weigh_t_ > 0.8) { phase = CARRY; seg_t_ = 0; best_ = 1e9; }
+      if (weigh_t_ > 0.8) {
+        int newest = held_[n_held_ - 1];
+        Skill& sk = skills[newest];
+        snapshot_delta(sk.snap);
+        // the gravity-column parameter is m·|g|; divide by the CURRENT gravity
+        sk.mass_est = std::fabs(sk.snap[0][1]) / std::fmax(A.gmag, 0.5);
+        sk.known = true;
+        post_pick();
+      }
     }
 
     Vec3d tgt = target();
@@ -220,28 +249,34 @@ class Lab3D {
       floor_cool_ = 200;
     }
     A.step(tau0, tau, dt);
-    // held object follows; SLIP CHECK: load accel vs the finger-count limit
-    if (grasped_ >= 0) {
-      auto& o = objs[grasped_];
+    // held objects follow; SLIP: SHARED force budget across everything held —
+    // required = (sum of masses)·(|g|+|a_ee|) vs grip_force·(fingers/2); when it
+    // exceeds, the LAST-attached object is dropped first
+    if (n_held_ > 0) {
       Vec3d e2 = A.ee_world();
       Vec3d g = world_field(e2);
-      // load acceleration = gravity reaction + EE acceleration (from joint accels)
       double a_load = std::hypot(g.x, g.y, g.z);
       double qdd_m[3];
       for (int j = 0; j < 3; ++j) qdd_m[j] = (A.pl.qd[j] - qdb[j]) / dt;
       double ar = J[0]*qdd_m[0]+J[1]*qdd_m[1]+J[2]*qdd_m[2];
       double az2 = J[3]*qdd_m[0]+J[4]*qdd_m[1]+J[5]*qdd_m[2];
       a_load += std::hypot(ar, az2);
-      // smoothed load: the attach instant produces a one-tick accel spike that is
-      // gripper settling, not a sustained load; slip is a SUSTAINED-force event
       a_ema_ = 0.98 * a_ema_ + 0.02 * a_load;
-      if (phase != WEIGH && a_ema_ > slip_limit(o.mass)) {
+      double need = held_mass() * a_ema_;
+      if (phase != WEIGH && need > grip_force * (fingers / 2.0)) {
+        auto& o = objs[held_[--n_held_]];
         o.state = Obj3::Free; o.p = e2; o.p.z -= 0.02; o.v = {0, 0, 0};
-        grasped_ = -1; A.pl.payload = 0; ++slips;
+        A.pl.payload = held_mass(); ++slips;
         G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0);
+        for (int r = 0; r < 3; ++r)     // keep the still-held objects' contribution
+          for (int k = 0; k < 3; ++k) G.th[r][9 + k] = 0;
+        if (n_held_ == 0 && phase == CARRY) { phase = REACH; seg_t_ = 0; }
       } else {
-        o.p = e2; o.p.z -= 0.02;
-        o.v = {0, 0, 0};
+        for (int i = 0; i < n_held_; ++i) {
+          auto& o = objs[held_[i]];
+          o.p = {e2.x + 0.045 * i, e2.y, e2.z - 0.02};
+          o.v = {0, 0, 0};
+        }
       }
     }
     double qdd_m[3];
@@ -249,12 +284,13 @@ class Lab3D {
     if (grace_ > 0) --grace_;
     if (floor_cool_ > 0) --floor_cool_;
     bool exo = std::fabs(A.qd0) > 1.0 || visc > 1.05 || grace_ > 0 || floor_cool_ > 0;
-    G.observe(tau, A.pl.q, A.pl.qd, qdd_m, sat, exo, grasped_ >= 0);
+    G.observe(tau, A.pl.q, A.pl.qd, qdd_m, sat, exo, n_held_ > 0);
     if (G.pinned > 400) { do_halt("innovation unrecoverable — outside declared envelope"); return false; }
     return true;
   }
 
-  int grasped() const { return grasped_; }
+  int grasped() const { return n_held_ > 0 ? held_[0] : -1; }
+  int n_held() const { return n_held_; }
   int cur() const { return cur_; }
   Phase ph() const { return phase; }
 
@@ -262,8 +298,9 @@ class Lab3D {
   Rng rng_;
   double cal_t_ = 0, calq0_[3];
   double iw_[3] = {0, 0, 0}, iw0_ = 0, best_ = 1e9, seg_t_ = 0, weigh_t_ = 0;
-  int retried_ = 0, grasped_ = -1, cur_ = 0, grace_ = 0, floor_cool_ = 0;
-  double a_ema_ = 0;
+  int retried_ = 0, cur_ = 0, grace_ = 0, floor_cool_ = 0;
+  int held_[2] = {-1, -1}, n_held_ = 0;
+  double a_ema_ = 0, th_at_attach_[3][3] = {};
 
   double gauss() {
     double u1 = rng_.u01(), u2 = rng_.u01();
@@ -275,24 +312,70 @@ class Lab3D {
     return {-0.45 * platform.x / std::fmax(std::hypot(platform.x, platform.y), 0.1),
             -0.45 * platform.y / std::fmax(std::hypot(platform.x, platform.y), 0.1), 0.75};
   }
+  void snapshot_delta(double out[3][3]) const {  // current payload block - attach-time
+    for (int r = 0; r < 3; ++r)
+      for (int k = 0; k < 3; ++k) out[r][k] = G.th[r][9 + k] - th_at_attach_[r][k];
+  }
   void on_terminal(Vec3d eew, const double phi[3]) {
     (void)phi;
     if (phase == REACH) {
       auto& o = objs[cur_];
       if (std::hypot(eew.x - o.p.x, eew.y - o.p.y, eew.z - o.p.z) < capture_radius()) {
-        grasped_ = cur_; o.state = Obj3::Held; A.pl.payload = o.mass;
-        G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0);  // causal, SELECTIVE
-        weigh_t_ = 0; a_ema_ = A.gmag;
-        phase = WEIGH;
+        held_[n_held_++] = cur_; o.state = Obj3::Held; A.pl.payload = held_mass();
+        for (int r = 0; r < 3; ++r)
+          for (int k = 0; k < 3; ++k) th_at_attach_[r][k] = G.th[r][9 + k];
+        Skill& sk = skills[cur_];
+        if (sk.known && std::fabs(sk.mass_est - o.mass) < 0.35 * std::fmax(o.mass, 0.4)) {
+          // COGNITIVE RETRIEVAL: inject the remembered payload parameters —
+          // no weigh pause, no reconvergence hole (composes additively)
+          for (int r = 0; r < 3; ++r)
+            for (int k = 0; k < 3; ++k) G.th[r][9 + k] += sk.snap[r][k];
+          ++sk.uses; ++weigh_skips; a_ema_ = A.gmag;
+          post_pick();
+        } else {
+          G.payload_reset();
+          for (int r = 0; r < 3; ++r)                       // keep prior objects' part
+            for (int k = 0; k < 3; ++k) G.th[r][9 + k] = th_at_attach_[r][k];
+          G.resEma = std::fmax(G.resEma, 2.0);
+          weigh_t_ = 0; a_ema_ = A.gmag;
+          phase = WEIGH;
+        }
       }
     } else if (phase == CARRY) {
-      auto& o = objs[cur_];
-      o.state = Obj3::Free; o.p = eew; o.p.z -= 0.02; o.v = {0, 0, 0};
-      grasped_ = -1; A.pl.payload = 0;
-      o.delivered = true; o.pending = t + 1.2;
+      // release ALL held objects side by side on the platform; store skills
+      for (int i = 0; i < n_held_; ++i) {
+        auto& o = objs[held_[i]];
+        o.state = Obj3::Free;
+        o.p = {eew.x + 0.05 * i, eew.y + 0.04 * i, eew.z - 0.02 - 0.001 * i};
+        o.v = {0, 0, 0};
+        o.delivered = true; o.pending = t + 1.2;
+      }
+      // refresh the skill with MATURE parameters when exactly one object is held
+      if (n_held_ == 1) {
+        Skill& sk = skills[held_[0]];
+        for (int r = 0; r < 3; ++r)
+          for (int k = 0; k < 3; ++k) sk.snap[r][k] = G.th[r][9 + k];
+        sk.mass_est = std::fabs(sk.snap[0][1]) / std::fmax(A.gmag, 0.5);
+        sk.known = true;
+      }
+      if (n_held_ >= 2) ++multi_trips;
+      ++trips;
+      n_held_ = 0; A.pl.payload = 0;
       G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0);
       phase = RETREAT;
     } else { next_object(); return; }
+    seg_t_ = 0; retried_ = 0; best_ = 1e9;
+  }
+  // after a pick (weighed or primed): pick another if capacity allows, else carry
+  void post_pick() {
+    int next = -1;
+    for (int i = 0; i < 4; ++i) {
+      bool is_held = false;
+      for (int h = 0; h < n_held_; ++h) is_held |= held_[h] == i;
+      if (!objs[i].delivered && !is_held) { next = i; break; }
+    }
+    if (n_held_ < capacity() && next >= 0) { cur_ = next; phase = REACH; }
+    else phase = CARRY;
     seg_t_ = 0; retried_ = 0; best_ = 1e9;
   }
   void next_object() {
