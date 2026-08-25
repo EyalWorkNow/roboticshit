@@ -35,7 +35,7 @@ class Lab3D {
   std::vector<Obst3> obstacles;
   struct { double x = 0.6, y = 0.4, r = 0.16, h = 0.16; } platform;
   int fingers = 2;
-  double slip_base = 14.0;   // m/s^2 at 2 fingers per unit mass
+  double grip_force = 40.0;  // max grip force [N] at 2 fingers (80 N at 4)
   double noise = 0.004;
 
   int deliveries = 0, misses = 0, slips = 0, halts = 0;
@@ -103,8 +103,11 @@ class Lab3D {
   }
 
   double capture_radius() const { return fingers == 4 ? 0.14 : 0.10; }
+  // FORCE-based grasp model: required force = m(|g|+|a_ee|) vs max grip force.
+  // Static holds of ordinary objects are safe; heavy objects moved hard exceed
+  // the 2-finger budget and slip; 4 fingers double it.
   double slip_limit(double mass) const {
-    return slip_base * (fingers / 2.0) / std::fmax(mass, 0.3);
+    return grip_force * (fingers / 2.0) / std::fmax(mass, 0.05);
   }
 
   void resume() {
@@ -138,15 +141,19 @@ class Lab3D {
       const double Kp[3] = {120, 55, 12}, Kd[3] = {16, 7, 1.6};
       double tau[3], qdb[3];
       for (int j = 0; j < 3; ++j) {
-        double qref = calq0_[j] + 0.55 * std::sin((1.1 + 0.4 * j) * cal_t_ + j);
+        double qref = calq0_[j] + 0.5 * std::sin((1.1 + 0.4 * j) * cal_t_ + j)
+                    + 0.22 * std::sin((2.7 + 0.5 * j) * cal_t_ + 2 * j);
         tau[j] = Kp[j] * (qref - A.pl.q[j]) - Kd[j] * (A.pl.qd[j] + noise * gauss());
         qdb[j] = A.pl.qd[j];
       }
-      double tau0 = -6.0 * A.q0 - 3.0 * A.qd0 + 2.0 * std::sin(0.9 * cal_t_);
+      // yaw HELD STILL during calibration: yaw spin injects unmodeled
+      // centrifugal torque that aliases the inertial columns (validity meter
+      // caught this: consistent residuals, garbage global sweep)
+      double tau0 = -8.0 * A.q0 - 4.0 * A.qd0;
       A.step(tau0, tau, dt);
       double qdd[3];
       for (int j = 0; j < 3; ++j) qdd[j] = (A.pl.qd[j] - qdb[j]) / dt;
-      G.observe(tau, A.pl.q, A.pl.qd, qdd, false, false);
+      G.observe(tau, A.pl.q, A.pl.qd, qdd, false, false, false);
       if (cal_t_ > 8) { G.lens[0] = A.pl.L[0]; G.lens[1] = A.pl.L[1]; G.lens[2] = A.pl.L[2];
         mode = WORK; next_object(); }
       return true;
@@ -225,10 +232,13 @@ class Lab3D {
       double ar = J[0]*qdd_m[0]+J[1]*qdd_m[1]+J[2]*qdd_m[2];
       double az2 = J[3]*qdd_m[0]+J[4]*qdd_m[1]+J[5]*qdd_m[2];
       a_load += std::hypot(ar, az2);
-      if (a_load > slip_limit(o.mass)) {
+      // smoothed load: the attach instant produces a one-tick accel spike that is
+      // gripper settling, not a sustained load; slip is a SUSTAINED-force event
+      a_ema_ = 0.98 * a_ema_ + 0.02 * a_load;
+      if (phase != WEIGH && a_ema_ > slip_limit(o.mass)) {
         o.state = Obj3::Free; o.p = e2; o.p.z -= 0.02; o.v = {0, 0, 0};
         grasped_ = -1; A.pl.payload = 0; ++slips;
-        G.init(); G.resEma = std::fmax(G.resEma, 3.0);
+        G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0);
       } else {
         o.p = e2; o.p.z -= 0.02;
         o.v = {0, 0, 0};
@@ -239,7 +249,7 @@ class Lab3D {
     if (grace_ > 0) --grace_;
     if (floor_cool_ > 0) --floor_cool_;
     bool exo = std::fabs(A.qd0) > 1.0 || visc > 1.05 || grace_ > 0 || floor_cool_ > 0;
-    G.observe(tau, A.pl.q, A.pl.qd, qdd_m, sat, exo);
+    G.observe(tau, A.pl.q, A.pl.qd, qdd_m, sat, exo, grasped_ >= 0);
     if (G.pinned > 400) { do_halt("innovation unrecoverable — outside declared envelope"); return false; }
     return true;
   }
@@ -253,6 +263,7 @@ class Lab3D {
   double cal_t_ = 0, calq0_[3];
   double iw_[3] = {0, 0, 0}, iw0_ = 0, best_ = 1e9, seg_t_ = 0, weigh_t_ = 0;
   int retried_ = 0, grasped_ = -1, cur_ = 0, grace_ = 0, floor_cool_ = 0;
+  double a_ema_ = 0;
 
   double gauss() {
     double u1 = rng_.u01(), u2 = rng_.u01();
@@ -270,8 +281,8 @@ class Lab3D {
       auto& o = objs[cur_];
       if (std::hypot(eew.x - o.p.x, eew.y - o.p.y, eew.z - o.p.z) < capture_radius()) {
         grasped_ = cur_; o.state = Obj3::Held; A.pl.payload = o.mass;
-        G.init(); G.resEma = std::fmax(G.resEma, 3.0);   // causal reset
-        weigh_t_ = 0;
+        G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0);  // causal, SELECTIVE
+        weigh_t_ = 0; a_ema_ = A.gmag;
         phase = WEIGH;
       }
     } else if (phase == CARRY) {
@@ -279,7 +290,7 @@ class Lab3D {
       o.state = Obj3::Free; o.p = eew; o.p.z -= 0.02; o.v = {0, 0, 0};
       grasped_ = -1; A.pl.payload = 0;
       o.delivered = true; o.pending = t + 1.2;
-      G.init(); G.resEma = std::fmax(G.resEma, 2.5);
+      G.payload_reset(); G.resEma = std::fmax(G.resEma, 2.0);
       phase = RETREAT;
     } else { next_object(); return; }
     seg_t_ = 0; retried_ = 0; best_ = 1e9;

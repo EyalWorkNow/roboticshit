@@ -13,6 +13,29 @@
 
 #include "usk/arm3d_lab.h"
 
+static double lab_sweep(usk::Lab3D& L, usk::Rng& rng, int n = 150) {
+  using namespace usk;
+  int ok = 0;
+  for (int s = 0; s < n; ++s) {
+    double q[3] = {rng.uniform(0.3, 2.4), rng.uniform(-2.2, -0.3), rng.uniform(-1.5, 0.5)};
+    double qd[3] = {rng.uniform(-2, 2), rng.uniform(-2, 2), rng.uniform(-2, 2)};
+    double qdd[3] = {rng.uniform(-8, 8), rng.uniform(-8, 8), rng.uniform(-8, 8)};
+    double treq[3];
+    L.A.pl.rne(q, qd, qdd, L.A.pl.field, treq);
+    for (int r = 0; r < 3; ++r) treq[r] = (treq[r] + L.A.pl.fric * qd[r]) / L.A.pl.gain[r];
+    double Y[3][GlobalDyn::P];
+    L.G.regressor(q, qd, qdd, Y);
+    double num = 0, den = 0;
+    for (int r = 0; r < 3; ++r) {
+      double p2 = 0;
+      for (int i = 0; i < GlobalDyn::P; ++i) p2 += L.G.th[r][i] * Y[r][i];
+      num += (p2 - treq[r]) * (p2 - treq[r]); den += treq[r] * treq[r];
+    }
+    if (std::sqrt(num) / (std::sqrt(den) + 3) < 0.10) ++ok;
+  }
+  return double(ok) / n;
+}
+
 using namespace usk;
 const double dt = 0.002;
 
@@ -22,10 +45,13 @@ int main() {
   // ---- L1 nominal ----
   {
     Lab3D L(41);
+    Rng srng(999);
     run(L, 70);
-    std::printf("L1: %d deliveries, %d misses, %d slips, %d halts, %d resets\n",
-                L.deliveries, L.misses, L.slips, L.halts, L.G.resets);
+    double frac = lab_sweep(L, srng);
+    std::printf("L1: %d deliveries, %d misses, %d slips, %d halts, %d resets, sweep %.0f%%\n",
+                L.deliveries, L.misses, L.slips, L.halts, L.G.resets, frac * 100);
     assert(L.deliveries >= 2 && L.halts == 0);
+    assert(frac > 0.85);   // the GLOBAL-validity claim holds inside the lab too
     assert(L.G.resets <= L.deliveries * 2 + 3);   // causal resets only, no thrash
   }
   // ---- L2 wind zone ----
@@ -42,8 +68,8 @@ int main() {
     for (int f : {2, 4}) {
       Lab3D L(43);
       L.fingers = f;
-      L.objs[2].mass = 4.5;          // very heavy rod
-      L.slip_base = 11.0;
+      L.objs[2].mass = 5.5;          // beyond the 2-finger static budget
+      L.grip_force = 44.0;
       run(L, 90);
       if (f == 2) { slips2 = L.slips; deliv2 = L.deliveries; }
       else { slips4 = L.slips; deliv4 = L.deliveries; }

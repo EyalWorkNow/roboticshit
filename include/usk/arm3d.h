@@ -172,9 +172,14 @@ struct GlobalDyn {
   }
 
   void observe(const double tau_cmd[3], const double* q, const double* qd,
-               const double* qdd, bool sat, bool exo) {
+               const double* qdd, bool sat, bool exo, bool has_payload = true) {
     double Y[3][P];
     regressor(q, qd, qdd, Y);
+    // causal knowledge: when the executive KNOWS nothing is held, the payload
+    // columns are frozen — otherwise the open payload block absorbs residual
+    // noise as a phantom payload (observed as post-release validity dips)
+    if (!has_payload)
+      for (int r = 0; r < 3; ++r) Y[r][9] = Y[r][10] = Y[r][11] = 0;
     if (cool > 0) --cool;
     double worst = 0, pred[3];
     for (int r = 0; r < 3; ++r) {
@@ -189,17 +194,34 @@ struct GlobalDyn {
     if (sat || exo) return;
     if (worst > std::fmax(4.0, 8.0 * resEma) && cool == 0) { init(); cool = 40; ++resets; }
     for (int r = 0; r < 3; ++r) {
-      double Pp[P], den = 0.999;             // slow forgetting: params are constants
+      double e = tau_cmd[r] - pred[r];
+      // NO forgetting (constants need none — declared changes re-open P via
+      // resets), and a DEAD ZONE: updating on uninformative residuals lets
+      // correlated parameters wander (observed: body params drifting -34->-69)
+      if (std::fabs(e) < 0.2) continue;
+      double Pp[P], den = 1.0;
       for (int i = 0; i < P; ++i) {
         Pp[i] = 0;
         for (int j = 0; j < P; ++j) Pp[i] += Pm[r][i * P + j] * Y[r][j];
         den += Y[r][i] * Pp[i];
       }
-      double e = tau_cmd[r] - pred[r];
       for (int i = 0; i < P; ++i) th[r][i] += Pp[i] / den * e;
       for (int i = 0; i < P; ++i)
         for (int j = 0; j < P; ++j)
-          Pm[r][i * P + j] = (Pm[r][i * P + j] - Pp[i] * Pp[j] / den) / 0.999;
+          Pm[r][i * P + j] = Pm[r][i * P + j] - Pp[i] * Pp[j] / den;
+    }
+  }
+
+  // SELECTIVE payload reset — the payoff of physically-separable parameters:
+  // a grasp/release changes ONLY the payload columns (9..11); the body's
+  // identified parameters stay locked, so global validity survives the change.
+  void payload_reset(double p0 = 5.0) {
+    for (int r = 0; r < 3; ++r) {
+      for (int i : {9, 10, 11}) {
+        th[r][i] = 0;
+        for (int j = 0; j < P; ++j) { Pm[r][i * P + j] = 0; Pm[r][j * P + i] = 0; }
+        Pm[r][i * P + i] = p0;
+      }
     }
   }
 
