@@ -64,3 +64,24 @@ Negative results documented in the file header.
 
 `python3 exam/run_exam.py` runs all five validation layers and writes
 `exam/EXAM_REPORT.md`.
+
+## Strawberry field mission (`usk_strawberry.py`)
+
+A differential-drive cart (real rolling contact) + the validated arm and
+scoop-lip gripper, harvesting fruit of varying size/mass/shape scattered on
+the ground along a course. Sensors only: noisy encoders, fingertip touch,
+finger-travel encoders, chassis IMU (gates identification while driving),
+RTK-GNSS (σ 1 cm), and a σ-1 cm fruit detector. Engine truth is test-side.
+
+Demonstrated, engine-verified: drive at 2.6 m/s → in-place align →
+tactile ground-referenced descent → size-aware cage grasp → lift → carry →
+wide rear bin. An 8 kg stone is grasped and REALLY slips through the
+fingers on lift (78 N weight vs ~50 N friction ceiling) — the honest
+failure the sensors themselves report.
+
+Open frontier (documented in-file): per-berry reliability ~30-40% —
+mm-level lateral centering under the 1 cm detector noise is the binding
+constraint. Earned rules along the way: watermelon-seed squirt (close to
+detected size, not to full travel), tactile ground referencing (touch the
+floor, then +6 mm), lips must approach from above, condim≥4 or spheres
+never stop rolling, and the collection bin must match placement scatter.
