@@ -127,6 +127,8 @@
   <div class="tile" title="objects that slipped out of the gripper"><div class="lab">grip slips</div><div class="val" id="m_slip">0</div></div>
   <div class="tile" title="share of random whole-workspace states the learned model predicts correctly"><div class="lab">global validity</div><div class="val" id="m_val">—<span class="un"> %</span></div></div>
   <div class="tile" title="supervisor prediction error (torque units)"><div class="lab">innovation</div><div class="val" id="m_err">—<span class="un"> Nm</span></div></div>
+  <div class="tile" title="objects whose handling parameters are remembered"><div class="lab">skills known</div><div class="val" id="m_skill">0<span class="un">/4</span></div></div>
+  <div class="tile" title="trips that delivered two objects at once"><div class="lab">multi-carry trips</div><div class="val" id="m_multi">0</div></div>
   <div class="tile"><div class="lab">honest halts</div><div class="val" id="m_halt">0</div></div>
   <div class="tile"><div class="lab">sim time</div><div class="val" id="m_t">0<span class="un"> s</span></div></div>
 </div>
@@ -134,7 +136,12 @@
 <div class="stage">
   <div class="panel scenewrap">
     <canvas id="scene" width="1400" height="920" aria-label="3D view of the arena"></canvas>
-    <div class="scenehint">✥ drag objects / platform / zones / obstacles on the floor · right-drag or ⇧drag orbits · wheel zooms</div>
+    <div class="scenehint">✥ drag entities on the floor · drag EMPTY floor (or right-drag) to ROTATE the arena · wheel zooms</div>
+    <div style="position:absolute; right:12px; top:10px; display:flex; gap:6px; z-index:3">
+      <button class="fbtn" id="orbL" aria-label="rotate left">⟲</button>
+      <button class="fbtn" id="orbR" aria-label="rotate right">⟳</button>
+      <button class="fbtn" id="orbA" aria-pressed="false" aria-label="auto rotate">AUTO</button>
+    </div>
     <div class="verdictbox" id="vbox">
       <div>
         <div class="big">⛔ SAFE HALT</div>
@@ -509,7 +516,7 @@ const objs=OBJ_DEFS.map((d,i)=>({...d,id:i,p:[0,0,0],v:[0,0,0],state:'rest',deli
 const platform={x:0.6,y:0.4,r:0.16,h:0.16};
 const grip={fingers:2, gripForce:40};  // N at 2 fingers; 4 fingers doubles it
 const captureRadius=()=>grip.fingers===4?0.14:0.10;
-const slipLimit=m=>grip.gripForce*(grip.fingers/2)/Math.max(m,0.05);
+
 function scatter(){
   const az=rng(0,6.283), pr=rng(0.5,0.8);
   platform.x=pr*Math.cos(az); platform.y=pr*Math.sin(az);
@@ -547,7 +554,24 @@ function objStep(o,dt){
 // ================= executive =================
 const M={cyc:0,slips:0,halts:0,ev:0,t:0,val:0};
 const ex={mode:'CAL',calT:0,calQ0:[...arm.q],phase:'REACH',cur:0,segT:0,retried:0,
-          iw:[0,0,0],grasped:-1,weighT:0,grace:0,floorCool:0,dist:1,lastTau:[0,0,0]};
+          iw:[0,0,0],held:[],weighT:0,grace:0,floorCool:0,dist:1,lastTau:[0,0,0],
+          thAtAttach:[[0,0,0],[0,0,0],[0,0,0]],aEma:9.81,lastReset:0};
+const skills=objs.map(()=>({known:false,mass:0,snap:[[0,0,0],[0,0,0],[0,0,0]],uses:0}));
+const heldMass=()=>ex.held.reduce((a,k)=>a+objs[k].mass,0);
+const capacity=()=>grip.fingers===4?2:1;
+function snapDelta(){
+  const d=[[0,0,0],[0,0,0],[0,0,0]];
+  for(let r=0;r<3;++r) for(let k=0;k<3;++k) d[r][k]=G.th[r][9+k]-ex.thAtAttach[r][k];
+  return d;
+}
+function postPick(){
+  let next=-1;
+  for(let i=0;i<4;++i) if(!objs[i].delivered&&!ex.held.includes(i)){ next=i; break; }
+  if(ex.held.length<capacity()&&next>=0){ ex.cur=next; ex.phase='REACH';
+    log(`picking a second object (${objs[next].name}) — ${grip.fingers}-finger multi-carry`,""); }
+  else ex.phase='CARRY';
+  ex.segT=0; ex.retried=0;
+}
 let halted=false;
 function log(msg,kind=""){
   const li=document.createElement("li"); li.className=kind;
@@ -635,8 +659,14 @@ function simStep(){
   }
   if(ex.phase==='WEIGH'){
     ex.weighT+=DT;
-    if(ex.weighT>0.8){ ex.phase='CARRY'; ex.segT=0;
-      log(`carrying the ${objs[ex.cur].name} — model re-identified once, valid everywhere`,"ok"); }
+    if(ex.weighT>0.8){
+      const newest=ex.held[ex.held.length-1], sk=skills[newest];
+      sk.snap=snapDelta();
+      sk.mass=Math.abs(sk.snap[0][1])/Math.max(env.gmag,0.5);
+      sk.known=true;
+      log(`learned the ${objs[newest].name}: ≈${sk.mass.toFixed(1)} kg — stored as a skill`,"ok");
+      postPick();
+    }
   }
   const tgt=target();
   const azT=Math.atan2(tgt[1],tgt[0]);
@@ -653,18 +683,47 @@ function simStep(){
     if(ex.phase==='REACH'){
       const o=objs[ex.cur];
       if(Math.hypot(eew[0]-o.p[0],eew[1]-o.p[1],eew[2]-o.p[2])<captureRadius()){
-        ex.grasped=ex.cur; o.state='held'; arm.payload=o.mass;
-        G.payloadReset(); G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t;
-        ex.weighT=0; ex.phase='WEIGH'; ex.aEma=env.gmag;
-        log(`grasped the ${o.name} with ${grip.fingers} fingers — weighing`,"ok");
+        // attaching a SECOND object: the first one's payload params are mature
+        // right now — refresh its skill before they get mixed
+        if(ex.held.length===1){
+          const sk0=skills[ex.held[0]];
+          for(let r=0;r<3;++r) for(let k=0;k<3;++k) sk0.snap[r][k]=G.th[r][9+k];
+          sk0.mass=Math.abs(sk0.snap[0][1])/Math.max(env.gmag,0.5);
+          sk0.known=true;
+        }
+        ex.held.push(ex.cur); o.state='held'; arm.payload=heldMass();
+        for(let r=0;r<3;++r) for(let k=0;k<3;++k) ex.thAtAttach[r][k]=G.th[r][9+k];
+        const sk=skills[ex.cur];
+        if(sk.known&&Math.abs(sk.mass-o.mass)<0.35*Math.max(o.mass,0.4)){
+          for(let r=0;r<3;++r) for(let k=0;k<3;++k) G.th[r][9+k]+=sk.snap[r][k];
+          sk.uses++; M.skips=(M.skips||0)+1; ex.aEma=env.gmag;
+          log(`🧠 cognitive retrieval: I know the ${o.name} (≈${sk.mass.toFixed(1)} kg) — model primed, no weighing`,"ok");
+          postPick();
+        } else {
+          G.payloadReset();
+          for(let r=0;r<3;++r) for(let k=0;k<3;++k) G.th[r][9+k]=ex.thAtAttach[r][k];
+          G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t;
+          ex.weighT=0; ex.phase='WEIGH'; ex.aEma=env.gmag;
+          log(`grasped the ${o.name} with ${grip.fingers} fingers — weighing (first encounter)`,"ok");
+        }
       }
     } else if(ex.phase==='CARRY'){
-      const o=objs[ex.cur];
-      o.state='free'; o.p=[eew[0],eew[1],eew[2]-0.02]; o.v=[0,0,0];
-      ex.grasped=-1; arm.payload=0;
-      o.delivered=true; o.pending=M.t+1.2;
+      if(ex.held.length===1){        // refresh the skill with mature parameters
+        const sk=skills[ex.held[0]];
+        for(let r=0;r<3;++r) for(let k=0;k<3;++k) sk.snap[r][k]=G.th[r][9+k];
+        sk.mass=Math.abs(sk.snap[0][1])/Math.max(env.gmag,0.5);
+        sk.known=true;
+      }
+      ex.held.forEach((k,i)=>{
+        const o=objs[k];
+        o.state='free'; o.p=[eew[0]+0.05*i,eew[1]+0.04*i,eew[2]-0.02-0.001*i]; o.v=[0,0,0];
+        o.delivered=true; o.pending=M.t+1.2;
+      });
+      if(ex.held.length>=2){ M.multi=(M.multi||0)+1;
+        log(`released ${ex.held.length} objects in ONE trip (multi-carry)`,"ok"); }
+      else log(`released the ${objs[ex.held[0]].name} over the platform`,"");
+      ex.held=[]; arm.payload=0;
       G.payloadReset(); G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t;
-      log(`released the ${o.name} over the platform`,"");
       ex.phase='RETREAT';
     } else { nextObject(); return; }
     ex.segT=0; ex.retried=0;
@@ -705,27 +764,32 @@ function simStep(){
   ex.lastTau=tau;
   const qdd_m3=armStep3(tau0,tau,DT);
   void qdd_m3;
-  // slip model on the held object
-  if(ex.grasped>=0){
-    const o=objs[ex.grasped];
+  // slip model: SHARED force budget over everything held; overload drops the last
+  if(ex.held.length>0){
     const e2=eeWorld(), g=worldField(e2);
     const qdd_m=[0,1,2].map(j=>(arm.qd[j]-qdb[j])/DT);
     const ar=J[0]*qdd_m[0]+J[1]*qdd_m[1]+J[2]*qdd_m[2];
     const az2=J[3]*qdd_m[0]+J[4]*qdd_m[1]+J[5]*qdd_m[2];
     const aLoad=Math.hypot(g[0],g[1],g[2])+Math.hypot(ar,az2);
-    ex.aEma=0.98*(ex.aEma||env.gmag)+0.02*aLoad;   // sustained load, not attach spikes
-    if(ex.phase!=='WEIGH'&&ex.aEma>slipLimit(o.mass)){
+    ex.aEma=0.98*(ex.aEma||env.gmag)+0.02*aLoad;
+    const need=heldMass()*ex.aEma, budget=grip.gripForce*(grip.fingers/2);
+    if(ex.phase!=='WEIGH'&&need>budget){
+      const k=ex.held.pop(), o=objs[k];
       o.state='free'; o.p=[e2[0],e2[1],e2[2]-0.02]; o.v=[0,0,0];
-      ex.grasped=-1; arm.payload=0; M.slips++;
+      arm.payload=heldMass(); M.slips++;
       G.payloadReset(); G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t;
-      log(`⚠ the ${o.name} SLIPPED out of the ${grip.fingers}-finger grip (sustained ${ex.aEma.toFixed(1)} > limit ${slipLimit(o.mass).toFixed(1)} m/s²)`,"bad");
-      ex.phase='REACH'; ex.segT=0;
-    } else { o.p=[e2[0],e2[1],e2[2]-0.02]; o.v=[0,0,0]; }
+      for(let r=0;r<3;++r) for(let kk=0;kk<3;++kk) G.th[r][9+kk]=0;
+      log(`⚠ the ${o.name} SLIPPED (needed ${need.toFixed(0)} N > ${grip.fingers}-finger budget ${budget.toFixed(0)} N)`,"bad");
+      if(ex.held.length===0&&ex.phase==='CARRY'){ ex.phase='REACH'; ex.segT=0; }
+    } else ex.held.forEach((k,i)=>{
+      const o=objs[k];
+      o.p=[e2[0]+0.045*i,e2[1],e2[2]-0.02]; o.v=[0,0,0];
+    });
   }
   if(ex.grace>0)--ex.grace;
   if(ex.floorCool>0)--ex.floorCool;
   const exo=Math.abs(arm.qd0)>1.0||arm.dragMult>1.05||ex.grace>0||ex.floorCool>0;
-  G.observe(tau,arm.q,arm.qd,[0,1,2].map(j=>(arm.qd[j]-qdb[j])/DT),sat,exo,ex.grasped>=0);
+  G.observe(tau,arm.q,arm.qd,[0,1,2].map(j=>(arm.qd[j]-qdb[j])/DT),sat,exo,ex.held.length>0);
   if(G.pinned>400){ doHalt("innovation unrecoverable — outside declared envelope"); return; }
   pushSample(dist3);
 }
@@ -743,7 +807,7 @@ function chaosTick(){
   else if(pick===2){ const g=rng(0.7,1.4); arm.gain=[g,g,g]; log(`CHAOS: motor gain → ${Math.round(g*100)}%`,"ev"); }
   else if(pick===3){ arm.fric=rng(0.2,2.2); log(`CHAOS: joint friction → ${arm.fric.toFixed(2)}`,"ev"); }
   else if(pick===4){ const o=objs[Math.floor(rng(0,4))]; o.mass=rng(0.4,4);
-    if(ex.grasped===o.id) arm.payload=o.mass;
+    if(ex.held.includes(o.id)) arm.payload=heldMass();
     log(`CHAOS: ${o.name} mass → ${o.mass.toFixed(1)} kg`,"ev"); refreshObjUI(); }
   else{ if(zones.length<3) addZone(Math.floor(rng(0,4)),true);
         else { const z=zones[Math.floor(rng(0,zones.length))]; z.s=rng(1,6); }
@@ -776,7 +840,7 @@ function syncSliders(){
 $("f2").onclick=()=>{ grip.fingers=2; $("f2").setAttribute("aria-pressed",true); $("f4").setAttribute("aria-pressed",false); log("gripper: 2 fingers","ev"); };
 $("f4").onclick=()=>{ grip.fingers=4; $("f4").setAttribute("aria-pressed",true); $("f2").setAttribute("aria-pressed",false); log("gripper: 4 fingers","ev"); };
 $("f_mass").onclick=()=>{ const o=objs[ex.cur]; o.mass=Math.min(5,o.mass*2);
-  if(ex.grasped===o.id) arm.payload=o.mass;
+  if(ex.held.includes(o.id)) arm.payload=heldMass();
   refreshObjUI(); log(`FAULT: ${o.name} mass ×2 → ${o.mass.toFixed(1)} kg`,"ev"); M.ev++; };
 $("f_motor").onclick=()=>{ arm.gain=[0.05,0.05,0.05]; syncSliders(); log("FAULT: motors 5%","bad"); };
 $("chaos").onclick=e=>{ chaosOn=!chaosOn; e.target.setAttribute("aria-pressed",chaosOn);
@@ -849,7 +913,7 @@ function refreshObjUI(){
       <output style="font:500 12px 'IBM Plex Mono',monospace;text-align:right">${o.mass.toFixed(1)} kg</output>`;
     const [im,isz]=row.querySelectorAll("input"), out=row.querySelector("output");
     im.oninput=e=>{ o.mass=+e.target.value; out.textContent=o.mass.toFixed(1)+" kg";
-      if(ex.grasped===o.id) arm.payload=o.mass; };
+      if(ex.held.includes(o.id)) arm.payload=heldMass(); };
     isz.oninput=e=>{ o.size=+e.target.value; };
     el.appendChild(row);
   });
@@ -948,23 +1012,49 @@ function circlePath(x,y,z,r,n=28){
     i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);
   }
 }
+function fog(d){ return Math.max(0.35,Math.min(1,1.55-0.24*d)); }
 function drawScene(){
   const ink=css("--ink"),muted=css("--muted"),faint=css("--faint"),est=css("--s-est"),
         tru=css("--s-true"),line=css("--line"),p2=css("--panel2");
-  cx.clearRect(0,0,cv.width,cv.height);
-  // floor grid: rings + spokes
+  // sky: subtle vertical gradient
+  const sky=cx.createLinearGradient(0,0,0,cv.height);
+  sky.addColorStop(0,css("--panel2")); sky.addColorStop(0.55,css("--bg")); sky.addColorStop(1,css("--panel2"));
+  cx.fillStyle=sky; cx.fillRect(0,0,cv.width,cv.height);
+  // floor disc: soft radial fill + rings + spokes
+  cx.fillStyle=css("--panel");
+  circlePath(0,0,0,1.02); cx.fill();
+  cx.fillStyle=css("--est-dim"); cx.globalAlpha=0.35;
+  circlePath(0,0,0,1.02); cx.fill(); cx.globalAlpha=1;
   cx.strokeStyle=css("--grid"); cx.lineWidth=1.2;
   for(let r=0.25;r<=1.0;r+=0.25){ circlePath(0,0,0,r); cx.stroke(); }
   for(let a=0;a<6.2832;a+=0.5236){
     const q1=proj([0.1*Math.cos(a),0.1*Math.sin(a),0]), q2=proj([Math.cos(a),Math.sin(a),0]);
     cx.beginPath(); cx.moveTo(q1[0],q1[1]); cx.lineTo(q2[0],q2[1]); cx.stroke();
   }
-  cx.strokeStyle=line; cx.lineWidth=2; circlePath(0,0,0,1.02); cx.stroke();
+  cx.strokeStyle=line; cx.lineWidth=2.5; circlePath(0,0,0,1.02); cx.stroke();
+  // yaw turntable ring: marker showing the base rotation
+  cx.strokeStyle=est; cx.lineWidth=3; circlePath(0,0,0.005,0.16); cx.stroke();
+  { const m1=proj([0.16*Math.cos(arm.q0),0.16*Math.sin(arm.q0),0.006]);
+    cx.fillStyle=est; cx.beginPath(); cx.arc(m1[0],m1[1],5,0,7); cx.fill(); }
   // zones (floor discs)
   const ZFILL=['--z-well','--z-wind','--z-visc','--z-slip'];
   for(const z of zones){
     cx.fillStyle=css(ZFILL[z.type]);
     circlePath(z.x,z.y,0.004,z.r); cx.fill();
+    if(z.type!==3){                       // volumetric zones get translucent walls
+      const zh=0.45, n=20;
+      cx.globalAlpha=0.5;
+      cx.beginPath();
+      for(let i=0;i<=n;++i){ const a=i/n*6.2832;
+        const q=proj([z.x+z.r*Math.cos(a),z.y+z.r*Math.sin(a),0]);
+        i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]); }
+      for(let i=n;i>=0;--i){ const a=i/n*6.2832;
+        const q=proj([z.x+z.r*Math.cos(a),z.y+z.r*Math.sin(a),zh]);
+        cx.lineTo(q[0],q[1]); }
+      cx.closePath(); cx.fill();
+      cx.globalAlpha=1;
+      circlePath(z.x,z.y,zh,z.r); cx.strokeStyle=css("--grid"); cx.lineWidth=1.5; cx.stroke();
+    }
     const q=proj([z.x,z.y,0.02]);
     cx.fillStyle=muted; cx.font="500 16px 'IBM Plex Mono',monospace"; cx.textAlign="center";
     cx.fillText(ZICON[z.type]+" "+ZNAME[z.type],q[0],q[1]); cx.textAlign="left";
@@ -1017,12 +1107,20 @@ function drawScene(){
   for(const o of objs){
     if(o.state==='held') continue;
     D.push({d:proj(o.p)[2],draw(){
-      const q=proj(o.p), s2=o.size*q[3];
-      cx.fillStyle=o.delivered?css("--ok"):tru; cx.strokeStyle=cx.fillStyle; cx.lineWidth=3;
-      if(o.shape===0) cx.fillRect(q[0]-s2,q[1]-s2,2*s2,2*s2);
-      else if(o.shape===1){ cx.beginPath(); cx.arc(q[0],q[1],s2,0,7); cx.fill(); }
-      else if(o.shape===2) cx.fillRect(q[0]-2*s2,q[1]-0.4*s2,4*s2,0.8*s2);
+      const q=proj(o.p), s2=o.size*q[3], col=o.delivered?css("--ok"):tru;
+      cx.globalAlpha=fog(q[2]);
+      cx.fillStyle=col; cx.strokeStyle=col; cx.lineWidth=3;
+      if(o.shape===1){
+        const gr=cx.createRadialGradient(q[0]-s2*0.35,q[1]-s2*0.4,s2*0.15,q[0],q[1],s2);
+        gr.addColorStop(0,css("--ink")); gr.addColorStop(0.25,col); gr.addColorStop(1,css("--panel2"));
+        cx.fillStyle=gr; cx.beginPath(); cx.arc(q[0],q[1],s2,0,7); cx.fill();
+      }
+      else if(o.shape===0){ cx.fillRect(q[0]-s2,q[1]-s2,2*s2,2*s2);
+        cx.fillStyle="rgba(255,255,255,0.14)"; cx.fillRect(q[0]-s2,q[1]-s2,2*s2,s2*0.55); }
+      else if(o.shape===2){ cx.fillRect(q[0]-2*s2,q[1]-0.4*s2,4*s2,0.8*s2);
+        cx.fillStyle="rgba(255,255,255,0.14)"; cx.fillRect(q[0]-2*s2,q[1]-0.4*s2,4*s2,0.32*s2); }
       else { cx.beginPath(); cx.arc(q[0],q[1],s2,0,7); cx.stroke(); }
+      cx.globalAlpha=1;
     }});
   }
   // arm
@@ -1045,7 +1143,7 @@ function drawScene(){
   // gripper fingers (2 or 4) + held object
   D.push({d:proj(jw[3])[2]-0.01,draw(){
     const e=jw[3], q=proj(e);
-    const open=ex.grasped<0?0.045:0.018;
+    const open=ex.held.length===0?0.045:0.018;
     const rad=[Math.cos(arm.q0),Math.sin(arm.q0),0], tan=[-Math.sin(arm.q0),Math.cos(arm.q0),0];
     const dirs=grip.fingers===2?[rad,[-rad[0],-rad[1],0]]
       :[rad,[-rad[0],-rad[1],0],tan,[-tan[0],-tan[1],0]];
@@ -1055,22 +1153,28 @@ function drawScene(){
       const t1p=proj([e[0]+dd[0]*open,e[1]+dd[1]*open,e[2]-0.07]);
       cx.beginPath(); cx.moveTo(q[0],q[1]); cx.lineTo(t0p[0],t0p[1]); cx.lineTo(t1p[0],t1p[1]); cx.stroke();
     }
-    if(ex.grasped>=0){
-      const o=objs[ex.grasped], oq=proj([e[0],e[1],e[2]-0.045]), s2=o.size*oq[3];
+    ex.held.forEach((hk,hi)=>{
+      const o=objs[hk], oq=proj([e[0]+0.045*hi,e[1],e[2]-0.045]), s2=o.size*oq[3];
       cx.fillStyle=tru;
       if(o.shape===0) cx.fillRect(oq[0]-s2,oq[1]-s2,2*s2,2*s2);
       else if(o.shape===1){ cx.beginPath(); cx.arc(oq[0],oq[1],s2,0,7); cx.fill(); }
       else if(o.shape===2) cx.fillRect(oq[0]-2*s2,oq[1]-0.4*s2,4*s2,0.8*s2);
       else { cx.strokeStyle=tru; cx.lineWidth=3; cx.beginPath(); cx.arc(oq[0],oq[1],s2,0,7); cx.stroke(); }
-    }
+    });
   }});
   // target marker
   if(ex.mode==='WORK'){
     const tg=target();
     D.push({d:proj(tg)[2],draw(){
-      const q=proj(tg);
-      cx.setLineDash([6,6]); cx.strokeStyle=faint; cx.lineWidth=2;
-      cx.strokeRect(q[0]-16,q[1]-16,32,32); cx.setLineDash([]);
+      const q=proj(tg), qf=proj([tg[0],tg[1],0]);
+      cx.setLineDash([5,6]); cx.strokeStyle=faint; cx.lineWidth=2;
+      cx.beginPath(); cx.moveTo(qf[0],qf[1]); cx.lineTo(q[0],q[1]); cx.stroke();
+      cx.setLineDash([]);
+      const pulse=3+2*Math.sin(M.t*6);
+      cx.strokeStyle=est; cx.lineWidth=2.5;
+      cx.beginPath(); cx.arc(q[0],q[1],10+pulse,0,7); cx.stroke();
+      circlePath(tg[0],tg[1],0.006,0.05+0.012*Math.sin(M.t*6));
+      cx.stroke();
     }});
   }
   D.sort((a,b)=>b.d-a.d);
@@ -1087,7 +1191,8 @@ function drawScene(){
   // HUD
   cx.fillStyle=ink; cx.font="600 24px 'Chakra Petch',monospace";
   cx.fillText(ex.mode==='CAL'?"IDENTIFYING BODY + PHYSICS (one babble, global model)":
-    (ex.phase+" · "+objs[ex.cur].name+" · "+grip.fingers+" fingers"),16,36);
+    (ex.phase+" · "+objs[ex.cur].name+(ex.held.length>1?" (+"+(ex.held.length-1)+" held)":"")
+     +" · "+grip.fingers+" fingers"),16,36);
   cx.fillStyle=muted; cx.font="500 16px 'IBM Plex Mono',monospace";
   cx.fillText("τ ["+ex.lastTau.map(v=>v.toFixed(0)).join(" ")+"] Nm  innov "+G.resEma.toFixed(1)
     +" Nm  valid "+(M.val*100).toFixed(0)+"%",16,62);
@@ -1112,6 +1217,8 @@ cv.addEventListener("pointerdown",e=>{
       if(!pdrag) for(const z of zones)
         if(Math.hypot(z.x-wx,z.y-wy)<z.r){ pdrag={t:'zone',z}; break; }
     }
+    // empty floor (or outside it) => the drag ROTATES the arena
+    if(!pdrag) pdrag={t:'orbit',sx:e.clientX,sy:e.clientY,az:cam.az,el:cam.el};
   }
   if(pdrag){ cv.setPointerCapture(e.pointerId); cv.style.cursor="grabbing"; }
 });
@@ -1139,6 +1246,10 @@ cv.addEventListener("pointerup",()=>{
 cv.addEventListener("wheel",e=>{ e.preventDefault();
   cam.dist=Math.max(1.8,Math.min(6,cam.dist+e.deltaY*0.002)); },{passive:false});
 cv.style.cursor="grab";
+let autoOrbit=false;
+$("orbL").onclick=()=>{ cam.az-=0.35; };
+$("orbR").onclick=()=>{ cam.az+=0.35; };
+$("orbA").onclick=e=>{ autoOrbit=!autoOrbit; e.target.setAttribute("aria-pressed",autoOrbit); };
 
 // ================= main loop =================
 let lastWall=performance.now(), accum=0, stepCount=0;
@@ -1163,13 +1274,16 @@ function frame(){
   $("m_halt").textContent=M.halts;
   $("m_t").innerHTML=Math.floor(M.t)+`<span class="un"> s</span>`;
   $("m_err").innerHTML=G.resEma.toFixed(1)+`<span class="un"> Nm</span>`;
+  $("m_skill").innerHTML=skills.filter(s=>s.known).length+`<span class="un">/4</span>`;
+  $("m_multi").textContent=M.multi||0;
+  if(autoOrbit) cam.az+=0.0035;
   $("m_val").innerHTML=(M.val*100).toFixed(0)+`<span class="un"> %</span>`;
   requestAnimationFrame(frame);
 }
 scatter();
 refreshObjUI(); refreshZoneUI(); refreshObstUI();
 log("Arena 3D started — identifying body and physics globally from one babble","ok");
-window.__usk3={arm,env,objs,platform,zones,obstacles,ex,M,G,grip,cam,rneP,planeField,validitySweep};
+window.__usk3={arm,env,objs,platform,zones,obstacles,ex,M,G,grip,cam,rneP,planeField,validitySweep,skills};
 requestAnimationFrame(frame);
 })();
 </script>

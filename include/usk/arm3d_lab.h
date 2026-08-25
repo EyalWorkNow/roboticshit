@@ -321,6 +321,13 @@ class Lab3D {
     if (phase == REACH) {
       auto& o = objs[cur_];
       if (std::hypot(eew.x - o.p.x, eew.y - o.p.y, eew.z - o.p.z) < capture_radius()) {
+        if (n_held_ == 1) {   // first object's params are mature at second attach
+          Skill& s0 = skills[held_[0]];
+          for (int r = 0; r < 3; ++r)
+            for (int k = 0; k < 3; ++k) s0.snap[r][k] = G.th[r][9 + k];
+          s0.mass_est = std::fabs(s0.snap[0][1]) / std::fmax(A.gmag, 0.5);
+          s0.known = true;
+        }
         held_[n_held_++] = cur_; o.state = Obj3::Held; A.pl.payload = held_mass();
         for (int r = 0; r < 3; ++r)
           for (int k = 0; k < 3; ++k) th_at_attach_[r][k] = G.th[r][9 + k];
