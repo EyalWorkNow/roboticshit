@@ -23,3 +23,24 @@ Isaac Sim note: Isaac requires an NVIDIA RTX GPU (macOS unsupported). This
 bridge is engine-agnostic by design — the same `GlobalDyn` port drives any
 torque-controlled 3R chain; an Isaac/PhysX version needs only the ~30-line
 `Plant` adapter rewritten against Isaac's articulation API.
+
+## Real-gripper experiment (`usk_mujoco_gripper.py`)
+
+A two-finger parallel gripper with REAL contact grasping and REAL sensors —
+the controller reads nothing but: noisy encoders (jointpos/jointvel), two
+touch sensors on the finger pads, and a wrist accelerometer. Engine truth is
+used by the test harness only.
+
+| | Result |
+|---|---|
+| G2 pick-and-place | pads touch (sensor), box **really lifted** 0.028→0.300 m by friction alone, carried, placed 34 mm from target |
+| G2 weighing | 0.48 kg estimated from torque residuals (true 0.40) — the box mass is never announced |
+| G3 weak squeeze | μN < mg ⇒ the box **really slips through the fingers**; the controller sees it lose touch on its own sensors |
+
+Machinery that had to be earned (each from a failing run): closed-form
+palm-vertical IK (resolved-rate limit-cycled), base height re-placed for
+reach margin (2R subchain was 8 mm from singular), settle-then-close,
+weigh only after a hop off the floor (else you weigh the floor), and a
+θ-delta functional mass readout at a probe posture (a single static posture
+is degenerate; raw noisy-encoder qdd differencing poisons RLS gravity
+columns — real systems filter, or read the load off the servo integral).

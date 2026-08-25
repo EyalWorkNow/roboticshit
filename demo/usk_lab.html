@@ -814,7 +814,9 @@ function simStep(){
   tau0=Math.max(-40,Math.min(40,tau0));
   const dp=Math.hypot(er,ez);
   const conf=1/(1+G.resEma);                     // dual-control: fast when sure
-  const vmag=Math.min(0.55+0.6*conf,(1+0.6*conf)*Math.sqrt(Math.max(dp,1e-9)));
+  let vcap=0.55+0.6*conf;
+  if(ex.held.length&gt;0) vcap*=Math.max(0.22,Math.min(1,1.6-1.5*(ex.gripLoad||0)));  // careful when the grip strains
+  const vmag=Math.min(vcap,(1+0.6*conf)*Math.sqrt(Math.max(dp,1e-9)));
   const vr=vmag*er/Math.max(dp,1e-9), vz=vmag*ez/Math.max(dp,1e-9);
   const J=jac(G.lens,arm.q);
   const Aq=J[0]*J[0]+J[1]*J[1]+J[2]*J[2]+0.01, B=J[0]*J[3]+J[1]*J[4]+J[2]*J[5],
@@ -841,28 +843,44 @@ function simStep(){
   ex.lastTau=tau;
   const qdd_m3=armStep3(tau0,tau,DT);
   void qdd_m3;
-  // slip model: SHARED force budget over everything held; overload drops the last
+  // PHYSICAL GRASP (port of the C++ core): a held object is a free mass
+  // coupled through a finger spring-damper whose force is CLAMPED to the
+  // shared finger budget — slip is the object really sliding in the grip,
+  // a drop is the coupling really torn.
   if(ex.held.length&gt;0){
-    const e2=eeWorld(), g=worldField(e2);
-    const qdd_m=[0,1,2].map(j=&gt;(arm.qd[j]-qdb[j])/DT);
-    const ar=J[0]*qdd_m[0]+J[1]*qdd_m[1]+J[2]*qdd_m[2];
-    const az2=J[3]*qdd_m[0]+J[4]*qdd_m[1]+J[5]*qdd_m[2];
-    const aLoad=Math.hypot(g[0],g[1],g[2])+Math.hypot(ar,az2);
-    ex.aEma=0.98*(ex.aEma||env.gmag)+0.02*aLoad;
-    const need=heldMass()*ex.aEma, budget=grip.gripForce*(grip.fingers/2);
-    if(ex.phase!==&#x27;WEIGH&#x27;&amp;&amp;need&gt;budget){
-      const k=ex.held.pop(), o=objs[k];
-      o.state=&#x27;free&#x27;; o.p=[e2[0],e2[1],e2[2]-0.02]; o.v=[0,0,0];
-      arm.payload=heldMass(); M.slips++;
-      G.payloadReset(); G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t; ex.payCool=400;
-      for(let r=0;r&lt;3;++r) for(let kk=0;kk&lt;3;++kk) G.th[r][9+kk]=0;
-      log(`⚠ the ${o.name} SLIPPED (needed ${need.toFixed(0)} N &gt; ${grip.fingers}-finger budget ${budget.toFixed(0)} N)`,&quot;bad&quot;);
-      if(ex.held.length===0&amp;&amp;ex.phase===&#x27;CARRY&#x27;){ ex.phase=&#x27;REACH&#x27;; ex.segT=0; }
-    } else ex.held.forEach((k,i)=&gt;{
-      const o=objs[k];
-      o.p=[e2[0]+0.045*i,e2[1],e2[2]-0.02]; o.v=[0,0,0];
-    });
-  }
+    const e2=eeWorld();
+    let vee=[0,0,0];
+    if(ex.eePrev) vee=[(e2[0]-ex.eePrev[0])/DT,(e2[1]-ex.eePrev[1])/DT,(e2[2]-ex.eePrev[2])/DT];
+    ex.eePrev=[...e2];
+    const KG=900, Fmax=grip.gripForce*(grip.fingers/2)/Math.max(1,ex.held.length);
+    if(ex.slipCool&gt;0)--ex.slipCool;
+    for(let i=0;i&lt;ex.held.length;++i){
+      const o=objs[ex.held[i]];
+      const anc=[e2[0]+0.045*i,e2[1],e2[2]-0.02];
+      const err=[anc[0]-o.p[0],anc[1]-o.p[1],anc[2]-o.p[2]];
+      const cg=2*Math.sqrt(KG*o.mass);
+      let F=[KG*err[0]+cg*(vee[0]-o.v[0]),KG*err[1]+cg*(vee[1]-o.v[1]),KG*err[2]+cg*(vee[2]-o.v[2])];
+      const Fm=Math.hypot(F[0],F[1],F[2]);
+      ex.gripLoad=0.97*(ex.gripLoad||0)+0.03*(Fm/Math.max(Fmax,1e-6));
+      if(Fm&gt;Fmax){
+        const sc=Fmax/Fm; F=[F[0]*sc,F[1]*sc,F[2]*sc];
+        if(ex.slipCool===0){ M.slips++; ex.slipCool=40;
+          log(`⚠ the ${o.name} is SLIDING in the grip (${Fm.toFixed(0)} N wanted &gt; ${Fmax.toFixed(0)} N budget)`,&quot;bad&quot;); }
+      }
+      const g=worldField(o.p);
+      o.v[0]+=(F[0]/o.mass+g[0])*DT; o.v[1]+=(F[1]/o.mass+g[1])*DT; o.v[2]+=(F[2]/o.mass+g[2])*DT;
+      o.p[0]+=o.v[0]*DT; o.p[1]+=o.v[1]*DT; o.p[2]+=o.v[2]*DT;
+      if(Math.hypot(err[0],err[1],err[2])&gt;0.11){
+        ex.held.splice(i,1); --i;
+        o.state=&#x27;free&#x27;;
+        arm.payload=heldMass(); M.slips++;
+        G.payloadReset(); G.resEma=Math.max(G.resEma,2.0); ex.lastReset=M.t; ex.payCool=400;
+        for(let r=0;r&lt;3;++r) for(let kk=0;kk&lt;3;++kk) G.th[r][9+kk]=0;
+        log(`⚠ the ${o.name} was TORN out of the grip — dropped`,&quot;bad&quot;);
+        if(ex.held.length===0&amp;&amp;ex.phase===&#x27;CARRY&#x27;){ ex.phase=&#x27;REACH&#x27;; ex.segT=0; }
+      }
+    }
+  } else ex.gripLoad=(ex.gripLoad||0)*0.995;
   if(ex.grace&gt;0)--ex.grace;
   if(ex.floorCool&gt;0)--ex.floorCool;
   const exo=Math.abs(arm.qd0)&gt;1.0||arm.dragMult&gt;1.05||ex.grace&gt;0||ex.floorCool&gt;0;
