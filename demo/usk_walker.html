@@ -560,9 +560,9 @@ setInterval(()=>{
   // credit up to a full minute: Chrome's intensive throttling fires background
   // timers once per minute after 5 min hidden — the sim must catch up fully
   accum+=Math.min(60000,now-lastWall)*speed; lastWall=now;
-  let steps=0; const cap=30000*speed;
+  let steps=0; const cap=Math.min(3000*speed,24000);   // chunked: no giant burst
   while(accum>=DT*1000&&steps<cap){ accum-=DT*1000; step(); ++steps; }
-  if(steps>=cap) accum=0;
+  accum=Math.min(accum,60000*speed);
 },16);
 function frame(){
   drawScene();
