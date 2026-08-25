@@ -8,6 +8,7 @@
 // stream is hashed for bit-exact replay checks.
 // ponytail: velocity-resolved kinematic EE (the QP + adaptive inner loop of §5.19-20
 // need the real actuator path; they land with the rig). Same interfaces.
+#include <cstring>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -97,7 +98,7 @@ inline void hash_cmd(uint64_t& h, const Twist& c) {
   const double vals[6] = {c.w.x, c.w.y, c.w.z, c.v.x, c.v.y, c.v.z};
   for (double v : vals) {
     uint64_t bits;
-    __builtin_memcpy(&bits, &v, 8);
+    std::memcpy(&bits, &v, 8);
     for (int i = 0; i < 8; ++i) { h ^= (bits >> (8 * i)) & 0xFF; h *= 1099511628211ull; }
   }
 }

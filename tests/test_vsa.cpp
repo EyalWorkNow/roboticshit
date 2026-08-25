@@ -32,7 +32,7 @@ int main() {
   HV bun = Vsa::bundle(members);
   // phasor-bundle member similarity: E[sim] ~ sqrt(pi/(4k)) (~0.11 at k=64);
   // gate at half the expectation, which still sits ~6x above the random-pair floor
-  const double MEMBER_FLOOR = 0.5 * std::sqrt(M_PI / (4.0 * K));
+  const double MEMBER_FLOOR = 0.5 * std::sqrt(3.14159265358979323846 / (4.0 * K));
   double worst_margin = 1;
   for (int i = 0; i < K; ++i) {
     double s_in = Vsa::sim(bun, *members[i]);

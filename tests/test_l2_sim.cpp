@@ -72,8 +72,8 @@ int main() {
   int detect_tick = -1;
   for (int t = 0; t < T2; ++t) {
     double ts = t * dt;
-    tau[0] = 0.5 * std::sin(2 * M_PI * 1.0 * ts);   // some commanded motion
-    tau[1] = 0.3 * std::sin(2 * M_PI * 0.7 * ts);
+    tau[0] = 0.5 * std::sin(2 * 3.14159265358979323846 * 1.0 * ts);   // some commanded motion
+    tau[1] = 0.3 * std::sin(2 * 3.14159265358979323846 * 0.7 * ts);
     text[0] = (t >= T_CONTACT) ? 2.0 : 0.0;
     for (int i = 0; i < 2; ++i) qd[i] += (tau[i] + text[i]) / M[i] * dt;
     double qd_meas[2] = {qd[0] + 0.002 * gauss(rng), qd[1] + 0.002 * gauss(rng)};

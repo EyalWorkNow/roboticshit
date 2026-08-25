@@ -28,7 +28,7 @@ class Vsa {
   HV random_hv() {
     HV v;
     v.ph.resize(D_);
-    for (int i = 0; i < D_; ++i) v.ph[i] = static_cast<float>(rng_.uniform(-M_PI, M_PI));
+    for (int i = 0; i < D_; ++i) v.ph[i] = static_cast<float>(rng_.uniform(-3.14159265358979323846, 3.14159265358979323846));
     return v;
   }
 
@@ -95,8 +95,8 @@ class Vsa {
 
  private:
   static float wrap(float x) {
-    while (x > static_cast<float>(M_PI)) x -= static_cast<float>(2 * M_PI);
-    while (x <= static_cast<float>(-M_PI)) x += static_cast<float>(2 * M_PI);
+    while (x > static_cast<float>(3.14159265358979323846)) x -= static_cast<float>(2 * 3.14159265358979323846);
+    while (x <= static_cast<float>(-3.14159265358979323846)) x += static_cast<float>(2 * 3.14159265358979323846);
     return x;
   }
   int D_;
