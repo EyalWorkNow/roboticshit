@@ -58,6 +58,11 @@ class Lab3D {
   // and the task motion is not rich enough to fix it, the arm schedules ITSELF
   // a short excitation episode — no operator involved.
   bool auto_learn = true;
+  // tuning knobs, exposed for the self-curriculum (phase C): the machine may
+  // amend these through gated experiments; 1.0 = the hand-tuned values
+  double tune_vcap = 1.0;    // carry-speed scale
+  double tune_care = 1.0;    // grip-load careful-carry strength
+  double tune_weigh = 1.0;   // weigh-phase patience scale
   int self_practices = 0;
   double unc_t_ = 0;
   double t = 0;
@@ -239,7 +244,15 @@ class Lab3D {
     if (phase == WEIGH) {
       weigh_t_ += dt;
       // weigh ends when the identifier SETTLES, not on a fixed clock
-      if ((weigh_t_ > 0.4 && G.resEma < 0.45) || weigh_t_ > 1.5) {
+      if (n_held_ == 0) {
+        // the object was TORN out of the grip mid-weigh (weak squeeze):
+        // abandon the weigh honestly (crashed on held_[-1] before this —
+        // found by the self-curriculum's weak-grip episodes)
+        phase = REACH; seg_t_ = 0; next_object();
+        return true;
+      }
+      if ((weigh_t_ > 0.4 * tune_weigh && G.resEma < 0.45) ||
+          weigh_t_ > 1.5 * tune_weigh) {
         int newest = held_[n_held_ - 1];
         Skill& sk = skills[newest];
         snapshot_delta(sk.snap);
@@ -278,9 +291,9 @@ class Lab3D {
     // in-plane: braking profile + GLOBAL inverse-dynamics feedforward + PI trim
     double dp = std::hypot(er, ez);
     double conf = 1.0 / (1.0 + G.resEma);          // model confidence in [0,1]
-    double vcap = 0.55 + 0.6 * conf;               // aggressive only when sure
+    double vcap = (0.55 + 0.6 * conf) * tune_vcap; // aggressive only when sure
     if (n_held_ > 0) {                              // careful when the grip strains
-      double head = 1.6 - 1.5 * grip_load_;
+      double head = 1.6 - 1.5 * grip_load_ * tune_care;
       vcap *= std::fmax(0.22, std::fmin(1.0, head));
     } else grip_load_ *= 0.995;
     double vmag = std::fmin(vcap, (1.0 + 0.6 * conf) * std::sqrt(std::fmax(dp, 1e-9)));
