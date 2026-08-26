@@ -47,7 +47,7 @@ class SpatialTree:
         self.axis = [np.asarray(a, float) for a in axes]
         self.off = [np.asarray(o, float) for o in offs]
 
-    def kin(self, q, qd, qdd):
+    def kin(self, q, qd, qdd, g_vec=None):
         R = [None] * N
         p = [None] * N
         w = [None] * N
@@ -58,7 +58,7 @@ class SpatialTree:
             if i == 0:
                 R[i] = Rl
                 p[i] = self.off[i].copy()
-                a[i] = -G.copy()
+                a[i] = -(G if g_vec is None else g_vec).copy()
                 wax, wp, dwp = self.axis[i], np.zeros(3), np.zeros(3)
             else:
                 R[i] = R[i - 1] @ Rl

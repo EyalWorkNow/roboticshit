@@ -41,7 +41,8 @@ details.append("### N=50 statistics\n```\n" + out[-2200:] + "\n```")
 for name, script in [("MuJoCo foreign-engine bridge (M1-M4)", "usk_mujoco_bridge.py"),
                      ("MuJoCo real-contact gripper (G1-G3)", "usk_mujoco_gripper.py"),
                      ("Real UR5e planar subspace (R1-R3)", "usk_ur5e.py"),
-                     ("FULL 6-DOF UR5e, GENERATED regressor (U1-U2)", "usk_spatial_ur5e.py")]:
+                     ("FULL 6-DOF UR5e, GENERATED regressor (U1-U2)", "usk_spatial_ur5e.py"),
+                     ("STRUCTURE DISCOVERY from one IMU (D1-D2)", "usk_discover.py")]:
     ok, out, dt = sh(f"{PY} {script}", cwd=os.path.join(ROOT, "mujoco"), timeout=3600)
     rows.append((name, "pass" if ok else "FAIL", ok))
     details.append(f"### {name}\n```\n{out[-1600:]}\n```")
