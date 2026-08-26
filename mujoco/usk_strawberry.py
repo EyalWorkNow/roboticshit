@@ -25,7 +25,9 @@ Experiments:
   S3  honesty: one "berry" is far too heavy — the robot must fail by
       physics, notice via its own sensors, report, and move on
 
-Run:  python3.11 mujoco/usk_strawberry.py
+Run:            python3.11 mujoco/usk_strawberry.py
+Watch a video:  python3.11 mujoco/usk_strawberry.py --video harvest.mp4
+Watch LIVE:     mjpython mujoco/usk_strawberry.py --live
 """
 import numpy as np
 import mujoco
@@ -71,6 +73,7 @@ def berry_geom(i, x, y, r, m, shape):
 MJCF = f"""
 <mujoco model="usk_harvester">
   <option timestep="{DT}" gravity="0 0 -9.81" integrator="implicitfast"/>
+  <visual><global offwidth="1280" offheight="720"/></visual>
   <worldbody>
     <geom name="floor" type="plane" size="14 4 0.1" friction="1.05 0.008 0.0002"/>
     <body name="cart" pos="0 0 0.145">
@@ -162,7 +165,13 @@ MJCF = f"""
 
 
 class Harvester:
-    def __init__(self):
+    def __init__(self, video=None, live=False):
+        self._writer = None
+        self._viewer = None
+        self._frame_every = 80          # 0.16 s sim per frame -> 4x timelapse
+        self._step_n = 0
+        self._video_path = video
+        self._live = live
         self.model = mujoco.MjModel.from_xml_string(MJCF)
         self.data = mujoco.MjData(self.model)
         m = self.model
@@ -194,6 +203,16 @@ class Harvester:
         global ARM_BASE_H, ARM_FORE_OFF
         ARM_BASE_H = float(self.data.xpos[b1][2])
         ARM_FORE_OFF = float(self.data.xpos[b1][0] - self.data.xpos[self.cart_bid][0])
+        if self._video_path:
+            import imageio, mujoco as _mj
+            self._renderer = _mj.Renderer(self.model, 720, 1280)
+            self._cam = _mj.MjvCamera()
+            self._cam.distance, self._cam.elevation, self._cam.azimuth = 2.4, -22, 135
+            self._writer = imageio.get_writer(self._video_path, fps=25,
+                                              codec="libx264", quality=7)
+        if self._live:
+            import mujoco.viewer as _mv
+            self._viewer = _mv.launch_passive(self.model, self.data)
 
     def sen(self, name):
         o, d = self.sadr[name]
@@ -251,6 +270,13 @@ class Harvester:
         self.data.ctrl[5:7] = close
         qd0 = self.arm_read()[1]
         mujoco.mj_step(self.model, self.data)
+        self._step_n += 1
+        if self._writer and self._step_n % self._frame_every == 0:
+            self._cam.lookat[:] = self.data.xpos[self.cart_bid] + [0.2, 0, 0.15]
+            self._renderer.update_scene(self.data, camera=self._cam)
+            self._writer.append_data(self._renderer.render())
+        if self._viewer and self._step_n % 8 == 0:
+            self._viewer.sync()
         q, qd = self.arm_read()
         self.qd_obs = qd0
         return q, qd, (qd - qd0) / DT
@@ -533,7 +559,13 @@ class Robot:
 
 
 def main():
-    H = Harvester()
+    import sys
+    video = None
+    live = "--live" in sys.argv
+    if "--video" in sys.argv:
+        k = sys.argv.index("--video")
+        video = sys.argv[k + 1] if k + 1 < len(sys.argv) else "harvest.mp4"
+    H = Harvester(video=video, live=live)
     R = Robot(H)
 
     # ---- S1: identify the arm ON THE VEHICLE ----
@@ -614,6 +646,9 @@ def main():
     # sigma=1cm fruit detector is the binding constraint).
     assert len(collected) >= 1, "at least one berry must be binned end-to-end"
     assert failed_honestly, "the stone berry must fail honestly"
+    if H._writer:
+        H._writer.close()
+        print(f"video written: {video}")
     print("usk_strawberry: OK — field mission on real physics, sensors only")
 
 
