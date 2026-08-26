@@ -269,11 +269,17 @@ class ArmLab {
   std::vector<std::pair<int, int>> prog_pairs;
   std::vector<uint64_t> prog_fact;          // live fact per segment (fork-updatable)
   size_t prog_seg = 0;
+  int fmap_[16] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
   bool prog_done = false;
   int prog_forks = 0;
   void load_program(Ledger* L, const TaskProgram* P,
-                    const std::vector<std::pair<int, int>>& pairs) {
-    prog_L = L; prog_P = P; prog_pairs = pairs;
+                    const std::vector<std::pair<int, int>>& pairs,
+                    const int* frame_map = nullptr) {
+    for (int i = 0; i < 16; ++i) fmap_[i] = frame_map ? frame_map[i] : i;
+    prog_L = L; prog_P = P;
+    prog_pairs.clear();
+    for (auto [a, b] : pairs)
+      prog_pairs.push_back({a < 16 ? fmap_[a] : a, b < 16 ? fmap_[b] : b});
     prog_fact.clear();
     for (const auto& S : P->segs) prog_fact.push_back(S.terminal_fact);
     prog_seg = 0; prog_done = false; prog_forks = 0; forked_seg_ = false;
@@ -345,7 +351,8 @@ class ArmLab {
   }
   Vec2 prog_target(Vec2 eep) {
     const Fact& f = prog_L->get(prog_fact[prog_seg]);
-    Vec2 fp = frame_pos(f.frame >= 2 ? f.frame : (f.frame == FRAME_EE ? 1 : 0));
+    int fr = (f.frame >= 0 && f.frame < 16) ? fmap_[f.frame] : f.frame;
+    Vec2 fp = frame_pos(fr >= 2 ? fr : (fr == FRAME_EE ? 1 : 0));
     Vec2 tg{fp.x + f.value.p.x, std::fmax(0.02, fp.z + f.value.p.z - press_)};
     // reuse approach-from-above staging near obstacles
     for (const auto& ob : obstacles) {
