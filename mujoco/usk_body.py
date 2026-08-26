@@ -306,6 +306,13 @@ def discover(plant, wiggle_A=0.28, wiggle_w=2.2, secs=8.0, settle=2.0, rounds=3)
             pts.append(-r0)
         return pts
 
+    # return SETTLED at the reference: callers capture qzero / ego bases right
+    # after us, and an unsettled posture skews every later frame comparison
+    # (probe-caught: 5 deg of phantom orientation error, 15 deg gravity
+    # contract on a healthy robot)
+    for _ in range(int(1.5 / DT)):
+        plant.step(plant.pd_hold(plant.qref))
+
     points = fit_points(None)
     for _ in range(rounds):
         tree = SpatialTree(axes, [points[0]] + [points[i] - points[i - 1]
