@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = "/opt/homebrew/bin/python3.11"
 SUITES = ["philox","se3","l1_sim","l2_sim","vsa","l4_demo","e2e_oneshot","gauntlet",
           "screw","adaptive_physics","arm_adaptive","arm_lab","arm_teach","arm3d",
-          "arm3d_lab","walker"]
+          "arm3d_lab","walker","spatial_rne"]
 
 def sh(cmd, cwd=ROOT, timeout=1800):
     t0 = time.time()
@@ -29,7 +29,7 @@ for t in SUITES:
     ok_all &= ok
     if not ok:
         details.append(f"### FAILED test_{t}\n```\n{out[-1500:]}\n```")
-rows.append(("C++ falsification gates (16 suites)", f"{n_ok}/16", ok_all))
+rows.append(("C++ falsification gates (17 suites)", f"{n_ok}/17", ok_all))
 
 # 2) N=50 statistics
 ok, out, dt = sh("clang++ -std=c++20 -O2 -Iinclude tools/paper_stats.cpp -o build/paper_stats "
@@ -40,7 +40,8 @@ details.append("### N=50 statistics\n```\n" + out[-2200:] + "\n```")
 # 3-5) MuJoCo layers
 for name, script in [("MuJoCo foreign-engine bridge (M1-M4)", "usk_mujoco_bridge.py"),
                      ("MuJoCo real-contact gripper (G1-G3)", "usk_mujoco_gripper.py"),
-                     ("Real UR5e, MuJoCo Menagerie (R1-R3)", "usk_ur5e.py")]:
+                     ("Real UR5e planar subspace (R1-R3)", "usk_ur5e.py"),
+                     ("FULL 6-DOF UR5e, GENERATED regressor (U1-U2)", "usk_spatial_ur5e.py")]:
     ok, out, dt = sh(f"{PY} {script}", cwd=os.path.join(ROOT, "mujoco"), timeout=3600)
     rows.append((name, "pass" if ok else "FAIL", ok))
     details.append(f"### {name}\n```\n{out[-1600:]}\n```")
