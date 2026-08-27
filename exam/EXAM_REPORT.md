@@ -1,10 +1,10 @@
-# USK Capability Exam — 2026-08-27 03:51 (commit cb26c5a)
+# USK Capability Exam — 2026-08-27 14:25 (commit c823896)
 
 **Overall: PASS**
 
 | Layer | Result | |
 |---|---|---|
-| C++ falsification gates (21 suites) | 21/21 | ✅ |
+| C++ falsification gates (23 suites) | 23/23 | ✅ |
 | Multi-seed statistics (N=50, 6 experiments) | pass | ✅ |
 | MuJoCo foreign-engine bridge (M1-M4) | pass | ✅ |
 | MuJoCo real-contact gripper (G1-G3) | pass | ✅ |
@@ -14,6 +14,9 @@
 | SD2 body-agnostic engine: UR5e config | pass | ✅ |
 | SD2 body-agnostic engine: Panda 7-DOF (P1-P2) | pass | ✅ |
 | SD3 sabotage: bend localized + seize survived | pass | ✅ |
+| WP4 corpus transfer: ur5e claim compounds on panda | pass | ✅ |
+| WP2 seed-panel distribution gates (N=30) | pass | ✅ |
+| WP7 dossier: generated + externally validated | pass | ✅ |
 
 ### N=50 statistics
 ```
@@ -136,5 +139,38 @@ S-A bend: gravity-contract mismatch 4.9 deg -> STRUCTURE SUSPECT declared
 S-B seize: joint 3 named SEIZED (commanded 0.25 rad wiggle, encoder answered 60.9 mrad) — rebuilding as a 5-joint machine
   5-joint recovery: FF 0.145 rad (x9.4), res=0.06
 usk_sd3_sabotage: OK — damage discovered, localized, named, survived
+
+```
+
+### WP4 corpus transfer: ur5e claim compounds on panda
+```
+X-A ur5e: full protocol 61 sim-s, lite 37 sim-s; invariant deltas 0.00 deg / 4.2 mm
+X-B panda: claim 1 arrived ON PROBATION, fiat graduation refused ('REFUSED (no local evidence or not on probation)')
+X-B panda functional check on the lite tree: PD 1.005 | FF 0.033 rad | x30.8 res=0.09
+X-B panda: LOCAL evidence graduated the transferred claim
+X-C panda discovery-protocol cost: cold 84 sim-s -> with transferred prior 50 sim-s (saving 41%)
+X-D chain: ur5e corpus hash ade6edc092bfac1c, panda chain_prev ade6edc092bfac1c
+usk_transfer: OK — knowledge compounded across bodies, on probation
+
+```
+
+### WP2 panel gates
+```
+  ok binned>=1: bound 0.47 vs bar 0.35 (19/30)
+  ok grasps>=5: bound 0.34 vs bar 0.25 (15/30)
+  ok stone_honest: bound 0.90 vs bar 0.85 (30/30)
+  ok v2_caught: bound 0.61 vs bar 0.45 (23/30)
+  ok v2_recovered: bound 0.57 vs bar 0.40 (22/30)
+panel gate OK — 5 distribution certificates hold (N=30, delta=0.05)
+
+```
+
+### WP7 dossier
+```
+dossier: 2 claims from 2 corpora -> exam/DOSSIER.json + DOSSIER.md
+ok exam/corpus_ur5e.usk: hash ade6edc092bfac1c refolded independently, 1 claim statuses replay-verified
+ok exam/corpus_panda.usk: hash 3ef1555c2e55acf6 refolded independently, 1 claim statuses replay-verified
+ok exam/corpus_panda.usk: chain_prev ade6edc092bfac1c links to a listed corpus
+dossier VALID — independent implementation agrees
 
 ```
