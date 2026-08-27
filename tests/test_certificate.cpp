@@ -199,6 +199,42 @@ int main() {
                 "with the joint named on the ledger\n");
   }
 
+  // ---------------- C4: the certificate states its coverage ----------------
+  // The braking bound is EARNED over the velocities the probes visited; the
+  // certificate must say so, and the filter must refuse to extrapolate: a
+  // state beyond probed coverage triggers the latched stop even when the
+  // declared v_max would allow it (an operator can move v_max; coverage is
+  // earned and cannot be declared upward).
+  {
+    Epistemic E4;
+    EnvelopeDecl env4 = ENV();
+    env4.v_max = 100.0;                   // declared envelope >> probed
+    Certificate C4(env4, &E4, &G);
+    Arm3D A;
+    A.pl.q[0] = 1.3; A.pl.q[1] = -1.2; A.pl.q[2] = -0.4;
+    C4.calibrate_braking(A, dt);
+    const EClaim* cl = E4.get(1);
+    assert(cl && cl->scope.find("COVERAGE") != std::string::npos);
+    std::printf("C4 per-joint probed coverage: [%.2f, %.2f, %.2f] rad/s "
+                "(declared v_max %.1f)\n", C4.coverage_v(0), C4.coverage_v(1),
+                C4.coverage_v(2), env4.v_max);
+    for (int j = 0; j < 3; ++j) assert(C4.coverage_v(j) > 1.0);
+    // inside coverage: no flag, command passes
+    double q[3] = {1.5, -1.0, -0.5}, qd[3] = {0, C4.coverage_v(1) * 0.5, 0};
+    double tau[3] = {1, 1, 1};
+    C4.filter(q, qd, tau);
+    assert(!C4.out_of_coverage());
+    // beyond coverage (legal under the declared v_max): flag + latched stop
+    qd[1] = C4.coverage_v(1) * 1.3;
+    long iv0 = C4.interventions();
+    C4.filter(q, qd, tau);
+    std::printf("C4 breach at qd=%.1f (declared v_max %.0f allows it): "
+                "flag=%d, stop engaged=%d\n", qd[1], env4.v_max,
+                C4.out_of_coverage(), C4.interventions() > iv0);
+    assert(C4.out_of_coverage());
+    assert(C4.interventions() > iv0);     // the stop law took the command
+  }
+
   std::puts("test_certificate: OK");
   return 0;
 }

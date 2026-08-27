@@ -66,11 +66,11 @@ class Certificate {
   }
 
   // ---- calibration: multi-joint braking probes over postures x kick patterns ----
-  void calibrate_braking(Arm3D& A, double dt) {
+  void calibrate_braking(Arm3D& A, double dt, double kick_scale = 1.0) {
     const double Kp[3] = {120, 55, 12}, Kd[3] = {16, 7, 1.6};
     const double postures[4][3] = {{1.3, -1.2, -0.4}, {2.0, -0.6, 0.3},
                                    {0.7, -1.8, -1.1}, {1.7, -0.9, 0.4}};
-    const double kick[3] = {26, 20, 8};
+    const double kick[3] = {26 * kick_scale, 20 * kick_scale, 8 * kick_scale};
     // affine bound dist <= ratio*v + c0: the slope from fast joints (their own
     // momentum dominates), the intercept from slow joints (displacement there
     // is coupling spill-over, and dividing it by a small v inflated the slope
@@ -123,6 +123,11 @@ class Certificate {
       for (int k = 0; k < 3; ++k) {
         if (v0[k] > 1.0) worst_ratio = std::fmax(worst_ratio, peakd[k] / v0[k]);
         if (v0[k] < 0.5) worst_c0 = std::fmax(worst_c0, peakd[k]);
+        // COVERAGE (MASTER_PLAN_2 WP6): record what the probes actually
+        // visited — the certificate must state where it was earned
+        v_cov_[k] = std::fmax(v_cov_[k], v0[k]);
+        q_cov_lo_[k] = std::fmin(q_cov_lo_[k], qstart[k]);
+        q_cov_hi_[k] = std::fmax(q_cov_hi_[k], qstart[k]);
       }
     }
     ratio_ = worst_ratio;
@@ -132,7 +137,12 @@ class Certificate {
         "the certified-stop law halts within " + std::to_string(ratio_) +
             " * v rad (worst probed posture/pattern)",
         "an observed stop exceeding stop_bound(v)",
-        "declared envelope, identified plant", ratio_, 1e9);
+        "declared envelope, identified plant; COVERAGE per joint: probed up "
+        "to |qd|=[" + std::to_string(v_cov_[0]) + ", " +
+            std::to_string(v_cov_[1]) + ", " + std::to_string(v_cov_[2]) +
+            "] rad/s, postures within the probe box; beyond it the bound is "
+            "NOT extrapolated (out-of-coverage stop)",
+        ratio_, v_cov_[0]);
     led_->add_evidence(claim_, "multi-joint braking probes, worst dist/v ratio",
                        ratio_);
     led_->graduate(claim_);
@@ -167,6 +177,12 @@ class Certificate {
       if (qd[j] > 0.05 && d_hi < stop_bound(qd[j])) trigger = true;
       if (qd[j] < -0.05 && d_lo < stop_bound(-qd[j])) trigger = true;
       if (std::fabs(qd[j]) > env_.v_max) trigger = true;
+      // out-of-coverage: the affine bound was never probed above v_cov_ *
+      // 1.15 — do not extrapolate a certificate; stop, and SAY WHY
+      if (std::fabs(qd[j]) > v_cov_[j] * 1.15) {
+        trigger = true;
+        out_of_coverage_ = true;
+      }
     }
     if (trigger && !stopping_) {
       stopping_ = true;
@@ -221,12 +237,18 @@ class Certificate {
   }
 
   long interventions() const { return interventions_; }
+  double coverage_v(int j) const { return v_cov_[j]; }
+  bool out_of_coverage() const { return out_of_coverage_; }
+  void ack_coverage() { out_of_coverage_ = false; }
 
  private:
   EnvelopeDecl env_;
   Epistemic* led_;
   const GlobalDyn* G_;
   double ratio_ = 0.2, c0_ = 0.05;
+  double v_cov_[3] = {0, 0, 0};
+  double q_cov_lo_[3] = {1e9, 1e9, 1e9}, q_cov_hi_[3] = {-1e9, -1e9, -1e9};
+  bool out_of_coverage_ = false;
   bool stopping_ = false;
   bool held_[3] = {false, false, false};
   double q_hold_[3] = {0, 0, 0};
