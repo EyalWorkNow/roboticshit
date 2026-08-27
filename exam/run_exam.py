@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """USK comprehensive capability exam — runs EVERY validation layer and writes
-exam/EXAM_REPORT.md. Layers: (1) 22 C++ falsification-gate suites,
+exam/EXAM_REPORT.md. Layers: (1) 23 C++ falsification-gate suites,
 (2) N=50 multi-seed statistics, (3) MuJoCo foreign-engine bridge,
 (4) MuJoCo real-contact gripper, (5) real UR5e (MuJoCo Menagerie).
 Run: python3 exam/run_exam.py   (expects clang++ and python3.11+mujoco)"""
@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = "/opt/homebrew/bin/python3.11"
 SUITES = ["philox","se3","l1_sim","l2_sim","vsa","l4_demo","e2e_oneshot","gauntlet",
           "screw","adaptive_physics","arm_adaptive","arm_lab","arm_teach","arm3d",
-          "arm3d_lab","walker","spatial_rne","epistemic","certificate","skill_algebra","curriculum","corpus"]
+          "arm3d_lab","walker","spatial_rne","epistemic","certificate","skill_algebra","curriculum","corpus","minting"]
 
 def sh(cmd, cwd=ROOT, timeout=1800):
     t0 = time.time()
@@ -29,7 +29,7 @@ for t in SUITES:
     ok_all &= ok
     if not ok:
         details.append(f"### FAILED test_{t}\n```\n{out[-1500:]}\n```")
-rows.append(("C++ falsification gates (22 suites)", f"{n_ok}/22", ok_all))
+rows.append(("C++ falsification gates (23 suites)", f"{n_ok}/23", ok_all))
 
 # 2) N=50 statistics
 ok, out, dt = sh("clang++ -std=c++20 -O2 -Iinclude tools/paper_stats.cpp -o build/paper_stats "
