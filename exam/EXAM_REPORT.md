@@ -1,14 +1,19 @@
-# USK Capability Exam — 2026-08-25 15:34 (commit 51db2ff)
+# USK Capability Exam — 2026-08-27 03:51 (commit cb26c5a)
 
 **Overall: PASS**
 
 | Layer | Result | |
 |---|---|---|
-| C++ falsification gates (16 suites) | 16/16 | ✅ |
+| C++ falsification gates (21 suites) | 21/21 | ✅ |
 | Multi-seed statistics (N=50, 6 experiments) | pass | ✅ |
 | MuJoCo foreign-engine bridge (M1-M4) | pass | ✅ |
 | MuJoCo real-contact gripper (G1-G3) | pass | ✅ |
-| Real UR5e, MuJoCo Menagerie (R1-R3) | pass | ✅ |
+| Real UR5e planar subspace (R1-R3) | pass | ✅ |
+| FULL 6-DOF UR5e, GENERATED regressor (U1-U2) | pass | ✅ |
+| STRUCTURE DISCOVERY from one IMU (D1-D2) | pass | ✅ |
+| SD2 body-agnostic engine: UR5e config | pass | ✅ |
+| SD2 body-agnostic engine: Panda 7-DOF (P1-P2) | pass | ✅ |
+| SD3 sabotage: bend localized + seize survived | pass | ✅ |
 
 ### N=50 statistics
 ```
@@ -60,7 +65,7 @@ usk_mujoco_gripper: OK — real contact grasping through real sensors
 
 ```
 
-### Real UR5e, MuJoCo Menagerie (R1-R3)
+### Real UR5e planar subspace (R1-R3)
 ```
 self-calibrated planar map: L=[0.425 0.392 0.1  ] sign=[1. 1. 1.] off=[ 3.14 -6.28  1.57]
 R1 UR5e tracking RMS: PD-only 0.730 rad | +USK FF 0.319 rad | x2.3  res=3.17
@@ -68,5 +73,68 @@ R1 ablation: P13 (no armature/Coulomb cols) FF RMS 0.312 rad res=2.67 | P15 0.31
 R2 tool mass: functional estimate 1.53 kg (true 1.50), res=9.72
 R3 collapse 0.05: cmd~129 Nm, motion 0.01 rad/s, innov 40.4 -> HALT: actuator effectiveness below the declared envelope
 usk_ur5e: OK — USK identified and controlled a real UR5e model
+
+```
+
+### FULL 6-DOF UR5e, GENERATED regressor (U1-U2)
+```
+self-measured tree (q=0 probe):
+  joint 0: axis [0. 0. 1.] off [0.    0.    0.163]
+  joint 1: axis [ 0. -1.  0.] off [ 0.    -0.138  0.   ]
+  joint 2: axis [ 0. -1.  0.] off [-0.425  0.131  0.   ]
+  joint 3: axis [ 0. -1.  0.] off [-0.392  0.     0.   ]
+  joint 4: axis [-0.  0. -1.] off [ 0.    -0.127  0.   ]
+  joint 5: axis [ 0. -1.  0.] off [ 0.   0.  -0.1]
+U1 FULL 6-DOF UR5e, generated regressor: PD-only 0.973 rad | +USK FF 0.043 rad | x22.7  res=0.10
+U2 tool mass: functional estimate 1.51 kg (true 1.50), res=0.31
+usk_spatial_ur5e: OK — six joints, zero hand-written structure
+
+```
+
+### STRUCTURE DISCOVERY from one IMU (D1-D2)
+```
+discovered gravity in the ego frame: |g|=9.810 m/s^2
+consecutive axis angles [deg]:  discovered [88.9  0.2  0.1 90.  90. ] 
+                                truth      [90.  0.  0. 90. 90.]
+axis line distances [mm]:       discovered [6.000e-01 4.270e+02 3.953e+02 1.000e-01 0.000e+00] 
+                                truth      [  0. 425. 392.   0.   0.]
+D1 structure: max angle err 1.10 deg, max line-dist err 3.3 mm
+D2 discovered-tree identification: PD-only 0.977 rad | +USK FF 0.043 rad | x22.5  res=0.16
+usk_discover: OK — the robot derived its own body from one IMU and its encoders
+
+```
+
+### SD2 body-agnostic engine: UR5e config
+```
+UR5e via usk_body: |g|=9.810, angle err 0.01 deg, line-dist err 3.3 mm
+UR5e via usk_body: PD 1.368 | FF 0.142 rad | x9.6 res=0.11
+usk_sd2_ur5e: OK — identical engine as the Panda run
+
+```
+
+### SD2 body-agnostic engine: Panda 7-DOF (P1-P2)
+```
+Panda: n=7, torque limits [87. 87. 87. 87. 12. 12. 12.] (gains self-scaled)
+discovered gravity |g|=9.810 m/s^2
+axis angles [deg]: discovered [90. 90. 90. 90. 90. 90.]
+                   truth      [90. 90. 90. 90. 90. 90.]
+line dist [mm]:    discovered [ 0.3  3.3 76.9 96.3  0.1 88.9]
+                   truth      [ 0.   0.  82.5 82.5  0.  88. ]
+P1 structure: max angle err 0.01 deg, max line-dist err 13.8 mm
+P2 discovered-tree identification (7-DOF): PD-only 1.005 rad | +USK FF 0.033 rad | x30.8  res=0.12
+usk_sd2_panda: OK — same engine, second body, zero per-robot code
+
+```
+
+### SD3 sabotage: bend localized + seize survived
+```
+healthy: FF 0.142 rad (x9.6), res=0.11, gravity contract 0.02 deg
+S-A bend: gravity-contract mismatch 4.9 deg -> STRUCTURE SUSPECT declared
+  invariant diff [deg]: [0. 0. 5. 0. 0.]
+  LOCALIZED: the joint 2-3 mount changed by 5.0 deg (injected: 5.0 deg bend of the wrist-1 mount = axis 3 tilted relative to axis 2)
+  re-declared + re-identified: FF 0.163 rad (x8.4), res=0.11
+S-B seize: joint 3 named SEIZED (commanded 0.25 rad wiggle, encoder answered 60.9 mrad) — rebuilding as a 5-joint machine
+  5-joint recovery: FF 0.145 rad (x9.4), res=0.06
+usk_sd3_sabotage: OK — damage discovered, localized, named, survived
 
 ```
