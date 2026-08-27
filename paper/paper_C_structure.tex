@@ -1,0 +1,230 @@
+\documentclass[letterpaper, 10pt, conference]{IEEEtran}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+
+\title{A Robot That Derives Its Own Body: Kinematic Structure Discovery from
+One Wrist IMU and Joint Encoders, with a Falsifiable Damage Tripwire}
+
+\author{Eyal~Atiya\thanks{Independent researcher. Code, tests, and interactive
+demonstrations: \url{https://github.com/EyalWorkNow/roboticshit}.}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We treat a robot's kinematic model not as a given but as a \emph{hypothesis
+the machine must earn from its own sensors and then keep defending}. Using
+only joint encoders and a single wrist-mounted 6-axis IMU --- no CAD, no DH
+parameters, no link lengths, no per-robot code --- the robot derives its
+gravity direction from rest accelerometer readings, each joint's axis
+direction from the orientation-increment relation between gyroscope and
+encoder rate, and each axis's spatial point by full least squares on the
+rigid-rotation acceleration equation with the encoder-exact rotation
+$R(t)=\mathrm{Rot}(u,\Delta q)$. The dominant error source is not sensor
+noise but \emph{structural}: joints held by PD servos flex under reaction
+torque in phase with the commanded acceleration, which acts as a fake lever
+arm and biases the naive point estimator by a factor of ${\sim}1.3$
+(228\,mm error on a 425\,mm link). A three-round bootstrap --- fit, assemble
+the tree, subtract every other joint's predicted contribution, refit ---
+removes it (8\,mm), and the same bootstrap applied to axis directions reaches
+$0.01^\circ$. The discovered tree feeds a \emph{generated} spatial
+regressor (12 parameters per link, classical inertial set about the link
+origin), reproducing a hand-derived planar regressor to $1.4\times10^{-14}$
+and improving feedforward tracking $22.5\times$ on a six-joint UR5e whose
+structure the robot measured itself. The identical engine, reconfigured only
+by a declared joint count and torque limits, discovers a 7-DoF Franka Panda
+to $0.01^\circ$/$\leq$13.8\,mm and improves its tracking $30.7\times$.
+Because the structure is a hypothesis, it carries a named falsifier: the tree
+must predict the accelerometer's gravity direction at every posture. A
+$5^\circ$ mount bend --- invisible in torque-space innovation, which the
+joint variables absorb --- breaks this kinematic contract ($0.02^\circ$
+healthy, $4.9^\circ$ bent), and an invariant-signature diff \emph{localizes}
+the damaged pair and angle; a seized joint is detected by commanded-motion
+compliance and the machine re-derives itself as a five-joint robot and
+continues operating. All experiments run in MuJoCo on manufacturer models
+with declared sensor noise; every number is a hard gate in a public,
+bit-exact re-runnable test suite.
+\end{abstract}
+
+\section{Introduction}
+Manipulator identification classically assumes the kinematic skeleton ---
+axes, link offsets, the regressor structure itself --- and estimates only the
+inertial parameters that enter linearly~\cite{slotine}. Calibration
+research~\cite{hollerbach} refines a nominal model but still starts from one.
+We ask the prior question: \emph{can the machine obtain the skeleton itself,
+from proprioception plus one inertial sensor, accurately enough that
+downstream torque-space identification and control are indistinguishable
+from the CAD-fed pipeline?} Three commitments distinguish our treatment:
+
+\textbf{(i) Structure as hypothesis.} The discovered tree is asserted with a
+falsifier named at birth: it must keep predicting the direction of gravity
+seen by the accelerometer at any settled posture. This converts model error
+and physical damage from silent degradation into a named, testable breach.
+
+\textbf{(ii) Sensors as defendants.} Every estimator input is a real sensor
+channel with declared noise (encoder $\sigma$, IMU noise, servo compliance);
+nothing reads simulator ground truth. The dominant discovered error term ---
+servo flex acting as a fake lever --- is exactly the kind of effect that
+ground-truth shortcuts hide.
+
+\textbf{(iii) Zero per-robot code.} One engine; a robot is a configuration
+block (joint count, torque limits, actuator addresses). The claim is tested
+the only way it can be: by running the same code on a second, structurally
+different body.
+
+\section{Method}
+\subsection{Gravity and axis directions}
+At rest, the accelerometer reads $-g$ in the ego frame; averaging over a
+settling window gives $\hat g$ ($\|\hat g\| = 9.810$ measured, no gravity
+magnitude prior). For each joint $j$, a low-amplitude wiggle is commanded
+while all other joints hold. Over a short interval the gyroscope's
+orientation increment equals the joint's axis $u_j$ scaled by the encoder
+increment: integrating $\omega$ and regressing against $\Delta q_j$ yields
+$u_j$ in the ego frame at the reference posture. This orientation-increment
+form is robust where instantaneous-rate division is not.
+
+\subsection{Axis points from the rigid-rotation acceleration equation}
+For a point sensor rigidly attached distal to joint $j$ rotating about the
+line $(u_j, p_j)$, the sensed specific force satisfies the rigid-rotation
+relation with $R(t) = \mathrm{Rot}(u_j, \Delta q_j(t))$ known
+\emph{exactly from the encoder}. Stacking all samples of a wiggle gives a
+linear least-squares problem in $p_j$ --- using the full acceleration
+equation, not the centripetal term alone, so low-speed wiggles still excite
+the estimate.
+
+\textbf{The structural bias, and the bootstrap.} The naive estimator was
+${\sim}1.3\times$ biased: joints commanded to hold still are PD servos, and
+reaction torque flexes them \emph{in phase with} $\ddot q_j$. Their encoders
+faithfully measure this flex, so the sensor's true motion contains
+contributions from every compliant joint --- a fake lever that inflates
+$p_j$. The fix requires no stiffness model: fit all axes and points once,
+assemble the provisional tree, use it to \emph{predict} each other joint's
+contribution to the sensed acceleration, subtract, and refit --- three
+rounds. Point error on the UR5e upper arm fell 228\,mm~$\to$~8\,mm; applying
+the same subtraction to gyroscope residuals sharpens axis directions to
+$0.01^\circ$. On the Panda, a cross-term correction (fit on the full signal
+minus the $j$-only prediction) handles Coriolis coupling between simultaneous
+compliant motions.
+
+Two implementation notes earned by failures: near-parallel axes make the
+common-normal (skew-line) distance metric explode as $1/\sin\theta$ --- below
+$3^\circ$ we switch to a perpendicular-offset invariant; and a global
+full-model refinement over all parameters simultaneously \emph{diverged}
+along near-null directions of the excitation --- we report this negative
+result and keep the per-joint bootstrap.
+
+\subsection{From tree to torque: a generated regressor}
+The discovered tree instantiates a tree-generic recursive Newton--Euler
+regressor over the classical 10 inertial parameters per link, expressed about
+the \emph{link origin in the link-local frame} (plus friction and rotor
+terms; $P = 12n$). Reference frames are captured at a settled reference
+posture so a single still probe fills the tree. The generator reproduces a
+hand-derived planar 3R regressor to $1.4\times10^{-14}$ (machine precision),
+and persistent excitation requires a two-posture wide babble --- single-posture
+excitation leaves identifiable directions empty. Recursive least squares over
+this regressor then runs unchanged from the CAD-fed pipeline.
+
+\subsection{The kinematic contract, and rebuilding after damage}
+The structure claim carries two monitors. (1)~\emph{Gravity contract}: at any
+settled posture the tree maps $\hat g$ from ego frame through the encoder
+chain to the IMU frame; disagreement with the accelerometer beyond declared
+noise falsifies the structure claim as a whole. (2)~\emph{Compliance
+tripwire}: a joint whose commanded motion produces encoder travel below a
+declared threshold (150\,mrad against a healthy 440) is named as seized.
+Localization after a gravity-contract breach reuses discovery itself: re-run
+the wiggle protocol, compute the posture-invariant signature (inter-axis
+angles and offsets), and diff against the stored signature --- the diff is
+sparse at the damaged joint pair and reads off the bend angle. A seized joint
+is handled by re-deriving the machine as an $(n{-}1)$-joint robot: in the
+ego-tree convention the stuck link fuses to its parent natively, and
+identification and control continue.
+
+\section{Experiments}
+All runs use MuJoCo manufacturer models (UR5e, Franka Panda) with true
+force-range actuator limits, declared encoder/IMU noise, and no ground-truth
+reads. Every claim below is a hard assertion in the public test suite.
+
+\textbf{D1 --- discovery accuracy (UR5e).} Axes within $1.1^\circ$ naive,
+$0.01^\circ$ bootstrapped; link lengths 427 vs.\ 425\,mm and 392 vs.\
+395\,mm ($\leq 3.3$\,mm).
+
+\textbf{D2 --- discovery is functional.} Identification and feedforward on
+the \emph{discovered} tree: tracking error improves $22.5\times$ over PD,
+residual 0.16\,Nm --- statistically indistinguishable from the same pipeline
+fed the manufacturer model.
+
+\textbf{P1--P2 --- second body, zero per-robot code.} The identical engine
+on the 7-DoF Panda: axes $0.01^\circ$, points $\leq 13.8$\,mm, feedforward
+$30.7\times$, residual 0.07\,Nm. The 13.8\,mm is an honest structural limit:
+the Panda's $\pm$12\,Nm wrist servos droop quasi-statically under gravity by
+${\pm}10$\,mm at the elbow --- a bias no amount of averaging removes; the
+planned cure (identify, hold gravity-compensated, re-discover) is future
+work, stated rather than hidden. UR5e through the same generic engine:
+3.3\,mm, $9.6\times$.
+
+\textbf{S-A --- bend sabotage.} A $5^\circ$ bend of the wrist-1 mount is
+\emph{invisible} to torque-space innovation --- the joint variables absorb
+it and the residual actually falls. The gravity contract catches it
+($0.02^\circ \to 4.9^\circ$); signature diff localizes the pair and reports
+$5.0^\circ$; re-declared structure restores $8.4\times$ feedforward.
+
+\textbf{S-B --- seizure.} Joint 3 seized (solver compliance still creeps
+61\,mrad against the 150 threshold): named, fused, and the five-joint rebuild
+reaches $9.4\times$, residual 0.06\,Nm.
+
+\section{Related Work}
+Kinematic calibration~\cite{hollerbach} refines a nominal model against
+external metrology; we start from no model and use only onboard sensing.
+Body-schema learning~\cite{sturm} recovers kinematic structure from
+self-observation with vision; our sensing is proprioceptive plus one IMU, and
+the output is not a probabilistic schema but a falsifiable engineering model
+that feeds a torque-space identifier directly. Resilient self-modeling
+machines~\cite{bongard} continuously re-derive a body model to survive
+damage; our contribution to that line is the \emph{named falsifier} --- a
+cheap per-posture kinematic contract that detects damage which torque-space
+methods provably absorb, plus localization by signature diff rather than
+re-exploration from scratch. Standard adaptive identification assumes the
+regressor's structure~\cite{slotine}; we generate the regressor from the
+discovered tree.
+
+\section{Limitations}
+\label{sec:limits}
+Simulation only, on rigid manufacturer models with declared noise; real IMUs
+add scale/misalignment errors the protocol does not yet estimate. Revolute
+chains only (the screw-fit machinery handles prismatic joints, but discovery
+gates cover revolute bodies). The Panda's 13.8\,mm droop bias is unresolved.
+Wiggle-based discovery requires the robot to be safely actuatable before its
+model exists; the amplitudes are small and torque-clamped, but a formal
+safe-excitation envelope for the model-free phase is future work.
+
+\section{Reproducibility}
+Every number above is asserted by a gate in the public repository's test
+battery (21 C++ suites and the MuJoCo layers, one command); simulations are
+deterministic with per-sensor seeded noise streams, so failures reproduce
+bit-exactly. The discovery engine, both robot configurations, and the
+sabotage protocols are single-file scripts.
+
+\section*{AI-Usage Disclosure}
+AI coding assistants (Anthropic Claude) were used for code implementation and
+manuscript drafting under the author's direction; all technical claims are
+backed by the automated falsification-test suite, re-runnable bit-exactly
+from the public repository.
+
+\begin{thebibliography}{9}
+\bibitem{slotine} J.-J.~E.~Slotine and W.~Li, ``On the adaptive control of
+robot manipulators,'' \emph{Int.\ J.\ Robotics Research}, vol.~6, no.~3,
+pp.~49--59, 1987.
+\bibitem{hollerbach} J.~Hollerbach, W.~Khalil, and M.~Gautier, ``Model
+identification,'' in \emph{Springer Handbook of Robotics}, 2nd~ed., 2016,
+ch.~6.
+\bibitem{sturm} J.~Sturm, C.~Plagemann, and W.~Burgard, ``Body schema
+learning for robotic manipulators from visual self-perception,''
+\emph{J.\ Physiology-Paris}, vol.~103, no.~3--5, pp.~220--231, 2009.
+\bibitem{bongard} J.~Bongard, V.~Zykov, and H.~Lipson, ``Resilient machines
+through continuous self-modeling,'' \emph{Science}, vol.~314, no.~5802,
+pp.~1118--1121, 2006.
+\end{thebibliography}
+
+\end{document}

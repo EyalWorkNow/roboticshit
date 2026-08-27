@@ -1,12 +1,18 @@
 # Publication package
 
-Two focused papers (decision: split, per the independent technical review — a
+Three focused papers (decision: split, per the independent technical review — a
 single "universal kernel" paper invites overclaim rejection):
 
 | | File | Target venues | Status |
 |---|---|---|---|
 | A | `paper_A_controls.tex` | IEEE L-CSS / ACC / CDC | full draft, real N=50 numbers |
 | B | `paper_B_learning.tex` | ICRA/IROS (workshop first) | full draft, real N=50 numbers |
+| C | `paper_C_structure.tex` | ICRA/IROS (flagship) | full draft, real gate numbers (SD1-SD3) |
+
+Paper C is the flagship: kinematic structure discovery from one wrist IMU +
+encoders (no CAD, no per-robot code), the servo-flex bootstrap, the generated
+spatial regressor, and the gravity-contract damage tripwire with localization
+(gates D1-D2, P1-P2, S-A/S-B in the MuJoCo battery).
 
 Supporting material:
 - `related_work.md` — verified citations (IMOP, TReF-6, ManiLong-Shot, Slotine–Li, safe-adaptive 2024-26, VSA surveys) + honest comparison table
