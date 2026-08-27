@@ -45,7 +45,8 @@ for name, script in [("MuJoCo foreign-engine bridge (M1-M4)", "usk_mujoco_bridge
                      ("STRUCTURE DISCOVERY from one IMU (D1-D2)", "usk_discover.py"),
                      ("SD2 body-agnostic engine: UR5e config", "usk_sd2_ur5e.py"),
                      ("SD2 body-agnostic engine: Panda 7-DOF (P1-P2)", "usk_sd2_panda.py"),
-                     ("SD3 sabotage: bend localized + seize survived", "usk_sd3_sabotage.py")]:
+                     ("SD3 sabotage: bend localized + seize survived", "usk_sd3_sabotage.py"),
+                     ("WP4 corpus transfer: ur5e claim compounds on panda", "usk_transfer.py")]:
     ok, out, dt = sh(f"{PY} {script}", cwd=os.path.join(ROOT, "mujoco"), timeout=3600)
     rows.append((name, "pass" if ok else "FAIL", ok))
     details.append(f"### {name}\n```\n{out[-1600:]}\n```")
