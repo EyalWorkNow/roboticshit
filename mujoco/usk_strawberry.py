@@ -38,9 +38,16 @@ from usk_mujoco_bridge import GlobalDyn, regressor, Z3, DT, L
 
 # independent per-sensor streams: a control-flow change must not reshuffle
 # every later noise draw (it made single-run tuning statistically meaningless)
-RNG_DET = np.random.default_rng(71)
-RNG_RTK = np.random.default_rng(72)
-RNG_ENC = np.random.default_rng(73)
+# Explicit seed vector (MASTER_PLAN_2 WP1): USK_SEED=k selects panel member k.
+# k=0 reproduces the historical streams bit-exactly; every member is
+# individually deterministic, so a panel is N replayable experiments, not N
+# anecdotes. Perturbation scope of a panel: the sensor-noise streams ONLY
+# (layout and physics stay fixed and declared).
+USK_SEED = int(os.environ.get("USK_SEED", "0"))
+USK_PANEL = os.environ.get("USK_PANEL") == "1"
+RNG_DET = np.random.default_rng(71 + 1000 * USK_SEED)
+RNG_RTK = np.random.default_rng(72 + 1000 * USK_SEED)
+RNG_ENC = np.random.default_rng(73 + 1000 * USK_SEED)
 ENC_NOISE = 0.002
 
 # berries: (x, y, radius, mass, shape)  shape: 0 sphere, 1 ellipsoid, 2 capsule
@@ -713,6 +720,7 @@ class Robot:
 
 def main():
     import sys
+    panel_metrics = {"seed": USK_SEED}
     video = None
     live = "--live" in sys.argv
     if "--video" in sys.argv:
@@ -825,15 +833,21 @@ def main():
         #    reliability is the documented open frontier (fruit lost downstream
         #    is later LAUNCHED by the wheels on the next drive segment — the
         #    meter-scale final positions in the logs are roadkill, not throws)
-        assert R.led.n >= 5, "perception must deliver verified grasps"
-        assert len(collected) >= 2, "with gleaning, at least 2 binned end-to-end"
+        panel_metrics.update(binned=len(collected), grasps=int(R.led.n),
+                             stone_honest=bool(failed_honestly),
+                             honest_bias_mm=[round(float(x) * 1000, 1) for x in R.led.mean_raw()],
+                             honest_sigma_mm=[round(float(x) * 1000, 1) for x in R.led.sigma()])
+        if not USK_PANEL:
+            assert R.led.n >= 5, "perception must deliver verified grasps"
+            assert len(collected) >= 2, "with gleaning, at least 2 binned end-to-end"
         # PROBATION GATE (the honest camera earns its declaration): the audited
         # error model must MATCH the declared one — near-zero bias, sigma in the
         # plausible band around declared 10 mm + truth-source noise
         hb = R.led.mean_raw()
         hs = R.led.sigma()
-        assert abs(hb[0]) < 0.012 and abs(hb[1]) < 0.012, "honest camera: bias ~ 0"
-        assert 0.004 < max(hs) < 0.030, "honest camera: earned sigma plausible"
+        if not USK_PANEL:
+            assert abs(hb[0]) < 0.012 and abs(hb[1]) < 0.012, "honest camera: bias ~ 0"
+            assert 0.004 < max(hs) < 0.030, "honest camera: earned sigma plausible"
 
     # ---- V2: PERCEPTION ON PROBATION — a biased camera is caught ----
     # The lateral liar is now CAUGHT via the tactile lateral search: when the
@@ -846,9 +860,9 @@ def main():
     # experiment whether or not the full mission ran first (the streams are
     # module singletons; without this the mission's draws shift V2's)
     global RNG_DET, RNG_RTK, RNG_ENC
-    RNG_DET = np.random.default_rng(171)
-    RNG_RTK = np.random.default_rng(172)
-    RNG_ENC = np.random.default_rng(173)
+    RNG_DET = np.random.default_rng(171 + 1000 * USK_SEED)
+    RNG_RTK = np.random.default_rng(172 + 1000 * USK_SEED)
+    RNG_ENC = np.random.default_rng(173 + 1000 * USK_SEED)
     H2 = Harvester(det_bias=(0.0, 0.03))
     R2 = Robot(H2)
     R2.audit_burst = True
@@ -920,16 +934,25 @@ def main():
           f"({b_earn[0]*1000:+.0f},{b_earn[1]*1000:+.0f}) mm over {R2.led.n} "
           f"audited grasps; {got}/5 binned; lying camera "
           f"{'CAUGHT and quantified' if caught else 'NOT caught (BUG)'}")
-    assert caught, "the tactile search must let the audit catch the lying camera"
+    panel_metrics.update(v2_caught=bool(caught), v2_binned=int(got),
+                         v2_grasps=int(R2.led.n),
+                         v2_earned_mm=[round(float(x) * 1000, 1) for x in R2.led.mean_raw()])
+    if not USK_PANEL:
+        assert caught, "the tactile search must let the audit catch the lying camera"
     # compensation evidence: once the audit converged (2 samples in), a
     # later berry is grasped with at most a residual-noise offset — the
     # search that the lie forced is no longer needed
     direct_after = [off for (rd, off) in grasp_offsets if rd >= 2 and off <= 0.016]
     print(f"    compensation: grasp offsets by round {grasp_offsets}; "
           f"direct-after-audit={'yes' if direct_after else 'no'}; binned {got}/5")
-    assert direct_after or got >= 1, \
-        "after the audit converges, the machine must grasp directly or bin"
+    panel_metrics.update(v2_direct_after=bool(direct_after))
+    if not USK_PANEL:
+        assert direct_after or got >= 1, \
+            "after the audit converges, the machine must grasp directly or bin"
 
+    if USK_PANEL:
+        import json
+        print("PANEL " + json.dumps(panel_metrics))
     if os.environ.get("USK_V2_ONLY") != "1" and H._writer:
         H._writer.close()
         print(f"video written: {video}")

@@ -22,6 +22,8 @@
 #pragma once
 
 #include <cstdint>
+#include <istream>
+#include <ostream>
 #include <string>
 #include <vector>
 
@@ -42,7 +44,7 @@ struct EClaim {
 
 struct ERecord {
   enum Op { Assert, Evidence, Graduate, Falsify, Fork, ScopeRestrict,
-            Supersede };
+            Supersede, Transfer };
   Op op;
   uint64_t claim_id;
   std::string note;          // evidence text / new scope / killing evidence
@@ -180,12 +182,192 @@ class Epistemic {
   }
   size_t n_records() const { return records_.size(); }
   uint64_t stream_hash() const { return hash_; }
+  uint64_t chain_prev() const { return chain_prev_; }
+
+  // ---- THE CORPUS (MASTER_PLAN_2 WP3): knowledge that outlives the process.
+  // The serialized form carries the claims' immutable birth data plus the
+  // full append-only record stream; load() REPLAYS the stream through the
+  // hash fold and refuses a corpus whose recomputed hash disagrees with the
+  // stored one (tamper-evident). chain_prev links session k to the final
+  // stream hash of session k-1 — a hash chain across the machine's lifetime.
+  void save(std::ostream& os) const {
+    os.precision(17);                 // doubles must round-trip exactly —
+                                      // the hash folds int64(v*1e6)
+    os << "USKCORPUS 1 " << hash_ << " " << chain_prev_ << " " << next_id_
+       << " " << claims_.size() << " " << records_.size() << "\n";
+    for (const auto& c : claims_)
+      os << "C|" << c.id << "|" << esc(c.topic) << "|" << esc(c.proposition)
+         << "|" << esc(c.falsifier) << "|" << esc(c.scope) << "|" << c.lo
+         << "|" << c.hi << "|" << c.parent << "\n";
+    for (const auto& r : records_)
+      os << "R|" << int(r.op) << "|" << r.claim_id << "|" << esc(r.note)
+         << "|" << r.v0 << "|" << r.v1 << "|" << r.aux << "\n";
+  }
+
+  // load into an EMPTY ledger; returns false (and leaves it empty) on any
+  // structural or hash mismatch. Statuses, evidence counts and the hash are
+  // a fold over the replayed records, never trusted from the file.
+  bool load(std::istream& is) {
+    if (!claims_.empty() || !records_.empty()) return false;
+    std::string tag;
+    int ver = 0;
+    uint64_t want_hash = 0, prev = 0, nid = 0;
+    size_t nc = 0, nr = 0;
+    if (!(is >> tag >> ver >> want_hash >> prev >> nid >> nc >> nr) ||
+        tag != "USKCORPUS" || ver != 1)
+      return false;
+    std::string line;
+    std::getline(is, line);
+    std::vector<EClaim> claims;
+    std::vector<ERecord> recs;
+    for (size_t i = 0; i < nc + nr; ++i) {
+      if (!std::getline(is, line)) return false;
+      std::vector<std::string> f = split(line);
+      if (f.size() == 9 && f[0] == "C") {
+        EClaim c;
+        c.id = std::stoull(f[1]);
+        c.topic = unesc(f[2]);
+        c.proposition = unesc(f[3]);
+        c.falsifier = unesc(f[4]);
+        c.scope = unesc(f[5]);
+        c.lo = std::stod(f[6]);
+        c.hi = std::stod(f[7]);
+        c.parent = std::stoull(f[8]);
+        claims.push_back(c);
+      } else if (f.size() == 7 && f[0] == "R") {
+        ERecord r;
+        r.op = ERecord::Op(std::stoi(f[1]));
+        r.claim_id = std::stoull(f[2]);
+        r.note = unesc(f[3]);
+        r.v0 = std::stod(f[4]);
+        r.v1 = std::stod(f[5]);
+        r.aux = std::stoull(f[6]);
+        recs.push_back(r);
+      } else {
+        return false;
+      }
+    }
+    claims_ = claims;
+    for (auto& c : claims_) {
+      c.status = EClaim::Probation;
+      c.evidence_n = 0;
+    }
+    for (const auto& r : recs) replay(r);
+    if (hash_ != want_hash) {
+      claims_.clear();
+      records_.clear();
+      hash_ = 1469598103934665603ull;
+      return false;
+    }
+    next_id_ = nid;
+    chain_prev_ = prev;
+    return true;
+  }
+
+  // start a NEW session ledger chained to a prior corpus' final hash
+  void chain_from(const Epistemic& prev_session) {
+    chain_prev_ = prev_session.stream_hash();
+  }
+
+  // ---- transfer morphism (MASTER_PLAN_2 WP4 semantics): a claim earned on
+  // one body arrives on another as a PROBATIONARY PRIOR — same proposition,
+  // same falsifier (re-armed), new scope, ZERO local evidence. A transferred
+  // claim is a hypothesis again; compounding without dogma.
+  uint64_t transfer_claim(const EClaim& src, const std::string& new_scope) {
+    uint64_t id = assert_claim(src.topic, src.proposition, src.falsifier,
+                               new_scope, src.lo, src.hi, 0);
+    // the Transfer record documents lineage but is NOT local evidence —
+    // graduation on the new body still requires observations made there
+    push({ERecord::Transfer, id,
+          "transferred prior from scope '" + src.scope + "' (evidence there: " +
+              std::to_string(src.evidence_n) + "); probation re-armed",
+          0, 0, src.id});
+    return id;
+  }
 
  private:
   static const char* op_name(ERecord::Op op) {
     static const char* names[] = {"assert", "evidence", "graduate", "falsify",
-                                  "fork", "scope-restrict", "supersede"};
+                                  "fork", "scope-restrict", "supersede",
+                                  "transfer"};
     return names[op];
+  }
+
+  // ---- corpus helpers ----
+  static std::string esc(const std::string& in) {
+    std::string out;
+    for (char ch : in) {
+      if (ch == '\\') out += "\\\\";
+      else if (ch == '|') out += "\\p";
+      else if (ch == '\n') out += "\\n";
+      else out += ch;
+    }
+    return out;
+  }
+  static std::string unesc(const std::string& in) {
+    std::string out;
+    for (size_t i = 0; i < in.size(); ++i) {
+      if (in[i] == '\\' && i + 1 < in.size()) {
+        char c = in[++i];
+        out += (c == 'p' ? '|' : c == 'n' ? '\n' : c);
+      } else {
+        out += in[i];
+      }
+    }
+    return out;
+  }
+  static std::vector<std::string> split(const std::string& line) {
+    std::vector<std::string> f;
+    std::string cur;
+    for (size_t i = 0; i < line.size(); ++i) {
+      if (line[i] == '\\' && i + 1 < line.size()) {
+        cur += line[i];
+        cur += line[++i];             // keep escapes intact for unesc
+      } else if (line[i] == '|') {
+        f.push_back(cur);
+        cur.clear();
+      } else {
+        cur += line[i];
+      }
+    }
+    f.push_back(cur);
+    return f;
+  }
+
+  // replay one record: apply the SAME state effects the live op applied
+  // (guards included), then push it through the hash fold
+  void replay(const ERecord& r) {
+    EClaim* c = find(r.claim_id);
+    switch (r.op) {
+      case ERecord::Assert:
+      case ERecord::Fork:
+      case ERecord::Transfer:
+        break;                        // state lives in claim birth data
+      case ERecord::Evidence:
+        if (c && c->status != EClaim::Falsified) ++c->evidence_n;
+        break;
+      case ERecord::Graduate:
+        if (c && c->status == EClaim::Probation && c->evidence_n >= 1)
+          c->status = EClaim::LoadBearing;
+        break;
+      case ERecord::Falsify:
+        if (c && c->status != EClaim::Falsified) c->status = EClaim::Falsified;
+        break;
+      case ERecord::ScopeRestrict:
+        if (c) {
+          c->status = EClaim::Superseded;
+          EClaim* n = find(r.aux);
+          if (n) {
+            n->evidence_n = c->evidence_n;
+            n->status = EClaim::LoadBearing;
+          }
+        }
+        break;
+      case ERecord::Supersede:
+        if (c) c->status = EClaim::Superseded;
+        break;
+    }
+    push(r);
   }
   EClaim* find(uint64_t id) {
     for (auto& c : claims_)
@@ -211,6 +393,7 @@ class Epistemic {
   std::vector<ERecord> records_;
   uint64_t next_id_ = 1;
   uint64_t hash_ = 1469598103934665603ull;
+  uint64_t chain_prev_ = 0;
 };
 
 }  // namespace usk
