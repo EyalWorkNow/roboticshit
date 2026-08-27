@@ -1,0 +1,48 @@
+{
+ "format": "usk-dossier",
+ "version": 1,
+ "corpora": [
+  {
+   "file": "exam/corpus_ur5e.usk",
+   "stream_hash": "ade6edc092bfac1c",
+   "claims_hash": "d24a235aa7e9b9d7",
+   "chain_prev": "0000000000000000",
+   "n_records": 3,
+   "claims": [
+    {
+     "id": 1,
+     "topic": "discovery_protocol",
+     "proposition": "lite discovery (secs=4, rounds=2) matches the full protocol",
+     "falsifier": "invariant mismatch vs full protocol, or identification on the lite tree fails FF>=5x / res<0.5",
+     "scope": "body:ur5e",
+     "lo": 0.0,
+     "hi": 0.0,
+     "parent": 0,
+     "status": "load-bearing",
+     "evidence_n": 1
+    }
+   ]
+  },
+  {
+   "file": "exam/corpus_panda.usk",
+   "stream_hash": "3ef1555c2e55acf6",
+   "claims_hash": "7ea30a9f3b59a716",
+   "chain_prev": "ade6edc092bfac1c",
+   "n_records": 4,
+   "claims": [
+    {
+     "id": 1,
+     "topic": "discovery_protocol",
+     "proposition": "lite discovery (secs=4, rounds=2) matches the full protocol",
+     "falsifier": "invariant mismatch vs full protocol, or identification on the lite tree fails FF>=5x / res<0.5",
+     "scope": "body:panda",
+     "lo": 0.0,
+     "hi": 0.0,
+     "parent": 0,
+     "status": "load-bearing",
+     "evidence_n": 1
+    }
+   ]
+  }
+ ]
+}

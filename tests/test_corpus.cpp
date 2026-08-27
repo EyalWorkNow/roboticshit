@@ -60,15 +60,22 @@ int main() {
       assert(A.provenance(id) == A2.provenance(id));
     }
   }
-  // tamper: flip one byte inside a proposition
+  // tamper 1: flip one byte inside an evidence note (stream-hash coverage)
   std::string bad = blob;
   bad[bad.find("babble")] = 'X';
   Epistemic A3;
   std::istringstream in_bad(bad);
   assert(!A3.load(in_bad));
   assert(A3.n_records() == 0);
+  // tamper 2: flip one byte inside a FALSIFIER (birth-data coverage — the
+  // record stream never repeats it, the claims hash must catch it)
+  std::string bad2 = blob;
+  bad2[bad2.find("residual exceeds")] = 'X';
+  Epistemic A4;
+  std::istringstream in_bad2(bad2);
+  assert(!A4.load(in_bad2));
   std::printf("K1 corpus round-trip: hash %016llx reproduced from file, "
-              "provenance identical, tampered byte REFUSED\n",
+              "provenance identical, tampered note AND tampered falsifier REFUSED\n",
               (unsigned long long)A2.stream_hash());
 
   // ---------------- K2: hash chain across sessions ----------------

@@ -190,11 +190,37 @@ class Epistemic {
   // hash fold and refuses a corpus whose recomputed hash disagrees with the
   // stored one (tamper-evident). chain_prev links session k to the final
   // stream hash of session k-1 — a hash chain across the machine's lifetime.
+  // fold the claims' immutable BIRTH data (topic/falsifier/scope are not in
+  // any record, so the stream hash alone would leave them tamperable)
+  uint64_t claims_hash() const {
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&](uint64_t v) {
+      h ^= v;
+      h *= 1099511628211ull;
+    };
+    auto mixs = [&](const std::string& t) {
+      for (char ch : t) mix(uint64_t(uint8_t(ch)));
+      mix(0xFEu);                     // field separator
+    };
+    for (const auto& c : claims_) {
+      mix(c.id);
+      mixs(c.topic);
+      mixs(c.proposition);
+      mixs(c.falsifier);
+      mixs(c.scope);
+      mix(uint64_t(int64_t(c.lo * 1e6)));
+      mix(uint64_t(int64_t(c.hi * 1e6)));
+      mix(c.parent);
+    }
+    return h;
+  }
+
   void save(std::ostream& os) const {
     os.precision(17);                 // doubles must round-trip exactly —
                                       // the hash folds int64(v*1e6)
-    os << "USKCORPUS 1 " << hash_ << " " << chain_prev_ << " " << next_id_
-       << " " << claims_.size() << " " << records_.size() << "\n";
+    os << "USKCORPUS 2 " << hash_ << " " << claims_hash() << " "
+       << chain_prev_ << " " << next_id_ << " " << claims_.size() << " "
+       << records_.size() << "\n";
     for (const auto& c : claims_)
       os << "C|" << c.id << "|" << esc(c.topic) << "|" << esc(c.proposition)
          << "|" << esc(c.falsifier) << "|" << esc(c.scope) << "|" << c.lo
@@ -211,10 +237,11 @@ class Epistemic {
     if (!claims_.empty() || !records_.empty()) return false;
     std::string tag;
     int ver = 0;
-    uint64_t want_hash = 0, prev = 0, nid = 0;
+    uint64_t want_hash = 0, want_chash = 0, prev = 0, nid = 0;
     size_t nc = 0, nr = 0;
-    if (!(is >> tag >> ver >> want_hash >> prev >> nid >> nc >> nr) ||
-        tag != "USKCORPUS" || ver != 1)
+    if (!(is >> tag >> ver >> want_hash >> want_chash >> prev >> nid >> nc >>
+          nr) ||
+        tag != "USKCORPUS" || ver != 2)
       return false;
     std::string line;
     std::getline(is, line);
@@ -253,6 +280,12 @@ class Epistemic {
       c.evidence_n = 0;
     }
     for (const auto& r : recs) replay(r);
+    if (claims_hash() != want_chash) {
+      claims_.clear();
+      records_.clear();
+      hash_ = 1469598103934665603ull;
+      return false;
+    }
     if (hash_ != want_hash) {
       claims_.clear();
       records_.clear();

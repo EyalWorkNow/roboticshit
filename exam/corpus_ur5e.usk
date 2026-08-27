@@ -1,4 +1,4 @@
-USKCORPUS 1 12530964424556522524 0 2 1 3
+USKCORPUS 2 12530964424556522524 15152962768512596439 0 2 1 3
 C|1|discovery_protocol|lite discovery (secs=4, rounds=2) matches the full protocol|invariant mismatch vs full protocol, or identification on the lite tree fails FF>=5x / res<0.5|body:ur5e|0|0|0
 R|0|1|lite discovery (secs=4, rounds=2) matches the full protocol|0|0|0
 R|1|1|invariant deltas 0.00 deg / 4.2 mm; cost 61 -> 37 sim-s|4.1801616171531828|0|0

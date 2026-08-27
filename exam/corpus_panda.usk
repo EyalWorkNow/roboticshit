@@ -1,4 +1,4 @@
-USKCORPUS 1 4535500154141519094 12530964424556522524 2 1 4
+USKCORPUS 2 4535500154141519094 9125148948994565910 12530964424556522524 2 1 4
 C|1|discovery_protocol|lite discovery (secs=4, rounds=2) matches the full protocol|invariant mismatch vs full protocol, or identification on the lite tree fails FF>=5x / res<0.5|body:panda|0|0|0
 R|0|1|lite discovery (secs=4, rounds=2) matches the full protocol|0|0|0
 R|7|1|transferred prior from scope 'body:ur5e' (evidence there: 1); probation re-armed|0|0|1

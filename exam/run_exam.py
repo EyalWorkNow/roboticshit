@@ -51,6 +51,13 @@ for name, script in [("MuJoCo foreign-engine bridge (M1-M4)", "usk_mujoco_bridge
     rows.append((name, "pass" if ok else "FAIL", ok))
     details.append(f"### {name}\n```\n{out[-1600:]}\n```")
 
+# WP7: the dossier is generated from the corpus the transfer layer just
+# wrote, then re-verified by the INDEPENDENT validator (no USK imports)
+ok, out, dt = sh(f"{PY} tools/dossier.py && {PY} tools/validate_dossier.py",
+                 cwd=ROOT, timeout=300)
+rows.append(("WP7 dossier: generated + externally validated", "pass" if ok else "FAIL", ok))
+details.append(f"### WP7 dossier\n```\n{out[-1200:]}\n```")
+
 stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
 git = subprocess.run("git rev-parse --short HEAD", shell=True, cwd=ROOT,
                      capture_output=True, text=True).stdout.strip()
