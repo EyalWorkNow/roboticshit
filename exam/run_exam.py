@@ -51,6 +51,13 @@ for name, script in [("MuJoCo foreign-engine bridge (M1-M4)", "usk_mujoco_bridge
     rows.append((name, "pass" if ok else "FAIL", ok))
     details.append(f"### {name}\n```\n{out[-1600:]}\n```")
 
+# WP2: distribution gates — the declared Clopper-Pearson bars must hold
+# against the recorded seed panel (regenerate with tools/panel_runner.py)
+if os.path.exists(os.path.join(ROOT, "exam", "panel_results.json")):
+    ok, out, dt = sh(f"{PY} tools/panel_runner.py --gate", cwd=ROOT, timeout=120)
+    rows.append(("WP2 seed-panel distribution gates (N=30)", "pass" if ok else "FAIL", ok))
+    details.append(f"### WP2 panel gates\n```\n{out[-900:]}\n```")
+
 # WP7: the dossier is generated from the corpus the transfer layer just
 # wrote, then re-verified by the INDEPENDENT validator (no USK imports)
 ok, out, dt = sh(f"{PY} tools/dossier.py && {PY} tools/validate_dossier.py",

@@ -15,6 +15,18 @@ Usage:
 """
 import argparse
 import concurrent.futures as cf
+
+# WP2 — DECLARED distribution gates: each claim's Clopper-Pearson lower
+# bound must clear its bar. Bars sit deliberately below the first measured
+# panel (N=30: binned>=1 0.47, grasps>=5 0.34, stone 0.90, v2_caught 0.61,
+# v2_recovered 0.57) so the gate certifies the distribution, not one draw.
+GATE_BARS = {
+    "binned>=1": 0.35,
+    "grasps>=5": 0.25,
+    "stone_honest": 0.85,
+    "v2_caught": 0.45,
+    "v2_recovered": 0.40,
+}
 import json
 import os
 import subprocess
@@ -114,7 +126,40 @@ def main():
     ap.add_argument("--jobs", type=int, default=max(2, (os.cpu_count() or 4) - 2))
     ap.add_argument("--script", default="mujoco/usk_strawberry.py")
     ap.add_argument("--timeout", type=int, default=2400)
+    ap.add_argument("--gate", action="store_true",
+                    help="assert the declared bars against an EXISTING "
+                         "exam/panel_results.json (no rerun)")
     args = ap.parse_args()
+
+    if args.gate:
+        with open(os.path.join(ROOT, "exam", "panel_results.json")) as fh:
+            saved = json.load(fh)
+        ok_members = [m for m in saved["members"] if not m.get("crashed")]
+        n = len(ok_members)
+        fails = []
+        for name, bar in GATE_BARS.items():
+            if name == "binned>=1":
+                s_ = sum(1 for m in ok_members if (m.get("binned") or 0) >= 1)
+            elif name == "grasps>=5":
+                s_ = sum(1 for m in ok_members if (m.get("grasps") or 0) >= 5)
+            elif name == "stone_honest":
+                s_ = sum(1 for m in ok_members if m.get("stone_honest"))
+            elif name == "v2_caught":
+                s_ = sum(1 for m in ok_members if m.get("v2_caught"))
+            else:
+                s_ = sum(1 for m in ok_members if m.get("v2_caught")
+                         and (m.get("v2_direct_after") or (m.get("v2_binned") or 0) >= 1))
+            lb = beta_ppf_lower(saved["delta"], s_, n)
+            status = "ok" if lb >= bar else "FAIL"
+            print(f"  {status} {name}: bound {lb:.2f} vs bar {bar:.2f} ({s_}/{n})")
+            if lb < bar:
+                fails.append(name)
+        if fails:
+            print("panel gate FAIL:", ", ".join(fails))
+            sys.exit(1)
+        print(f"panel gate OK — {len(GATE_BARS)} distribution certificates hold "
+              f"(N={n}, delta={saved['delta']})")
+        return
 
     results = []
     with cf.ProcessPoolExecutor(max_workers=args.jobs) as ex:

@@ -16,3 +16,6 @@ stream hash `3ef1555c2e55acf6` — chain_prev `ade6edc092bfac1c` — 4 records
 |---|---|---|---|---|
 | 1 | discovery_protocol | **load-bearing** | 1 | invariant mismatch vs full protocol, or identification on the lite tre |
 
+## Distribution certificates
+seed panel: N=30, delta=0.05, scope: sensor-noise streams only (layout/physics fixed); see exam/PANEL_REPORT.md
+

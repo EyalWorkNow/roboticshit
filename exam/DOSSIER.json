@@ -44,5 +44,11 @@
     }
    ]
   }
- ]
+ ],
+ "panel": {
+  "n": 30,
+  "delta": 0.05,
+  "scope": "sensor-noise streams only (layout/physics fixed)",
+  "replay": "USK_SEED=k USK_PANEL=1 python3.11 mujoco/usk_strawberry.py"
+ }
 }
