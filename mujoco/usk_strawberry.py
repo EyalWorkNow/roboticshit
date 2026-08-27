@@ -45,13 +45,19 @@ from usk_mujoco_bridge import GlobalDyn, regressor, Z3, DT, L
 # (layout and physics stay fixed and declared).
 USK_SEED = int(os.environ.get("USK_SEED", "0"))
 USK_PANEL = os.environ.get("USK_PANEL") == "1"
+# Margin-profile radius (MASTER_PLAN_2 R1): r scales a DECLARED physical +
+# sensor perturbation ball around the nominal mission — berry positions
+# jittered up to ±30r mm, berry masses ±20r %, detector/RTK noise inflated
+# ×(1+r). r=0 is the nominal mission bit-exactly. The jitter draw is its own
+# seeded stream, so member (seed, r) is deterministic and replayable.
+USK_PERT = float(os.environ.get("USK_PERT", "0"))
 RNG_DET = np.random.default_rng(71 + 1000 * USK_SEED)
 RNG_RTK = np.random.default_rng(72 + 1000 * USK_SEED)
 RNG_ENC = np.random.default_rng(73 + 1000 * USK_SEED)
 ENC_NOISE = 0.002
 
 # berries: (x, y, radius, mass, shape)  shape: 0 sphere, 1 ellipsoid, 2 capsule
-BERRIES = [
+_BERRIES_NOMINAL = [
     (2.0,  0.25, 0.020, 0.020, 0),
     (2.9, -0.30, 0.028, 0.045, 1),
     (3.8,  0.10, 0.016, 0.012, 0),
@@ -62,6 +68,26 @@ BERRIES = [
     (8.2, -0.20, 0.030, 8.0, 0),     # S3: an 8 kg stone — 78 N weight vs ~50 N
                                      # finger-friction ceiling: MUST really slip
 ]
+
+
+def _perturbed_berries():
+    if USK_PERT <= 0:
+        return list(_BERRIES_NOMINAL)
+    rj = np.random.default_rng(74 + 1000 * USK_SEED)   # dedicated jitter stream
+    out = []
+    for (x, y, r, m, shape) in _BERRIES_NOMINAL:
+        if m > 0.2:                                    # the stone stays put
+            out.append((x, y, r, m, shape))
+            continue
+        out.append((x + rj.uniform(-0.03, 0.03) * USK_PERT,
+                    y + rj.uniform(-0.03, 0.03) * USK_PERT,
+                    r,
+                    m * (1.0 + rj.uniform(-0.2, 0.2) * USK_PERT),
+                    shape))
+    return out
+
+
+BERRIES = _perturbed_berries()
 
 ARM_BASE_H = 0.42        # XML mount constant; re-measured after tire settle
 ARM_FORE_OFF = 0.10
@@ -266,8 +292,9 @@ class Harvester:
                 continue
             p = self.data.xpos[bid]
             if np.hypot(p[0] - cx, p[1] - cy) < 2.5:
-                out.append((i, p[0] + self.det_bias[0] + RNG_RTK.normal(0, 0.01),
-                            p[1] + self.det_bias[1] + RNG_RTK.normal(0, 0.01)))
+                sig = 0.01 * (1.0 + USK_PERT)
+                out.append((i, p[0] + self.det_bias[0] + RNG_RTK.normal(0, sig),
+                            p[1] + self.det_bias[1] + RNG_RTK.normal(0, sig)))
         return out
 
     # ---- truth (test harness only) ----
@@ -720,7 +747,7 @@ class Robot:
 
 def main():
     import sys
-    panel_metrics = {"seed": USK_SEED}
+    panel_metrics = {"seed": USK_SEED, "pert": USK_PERT}
     video = None
     live = "--live" in sys.argv
     if "--video" in sys.argv:

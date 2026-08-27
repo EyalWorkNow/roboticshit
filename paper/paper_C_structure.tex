@@ -199,12 +199,26 @@ Wiggle-based discovery requires the robot to be safely actuatable before its
 model exists; the amplitudes are small and torque-clamped, but a formal
 safe-excitation envelope for the model-free phase is future work.
 
-\section{Reproducibility}
+\section{Reproducibility and Distribution Certificates}
 Every number above is asserted by a gate in the public repository's test
-battery (21 C++ suites and the MuJoCo layers, one command); simulations are
+battery (23 C++ suites and the MuJoCo layers, one command); simulations are
 deterministic with per-sensor seeded noise streams, so failures reproduce
 bit-exactly. The discovery engine, both robot configurations, and the
 sabotage protocols are single-file scripts.
+
+Beyond single-seed gates, the repository's stochastic mission layer is
+certified \emph{distributionally}: mission scripts take an explicit seed
+vector (every panel member is bit-replayable), and reported claims carry
+exact Clopper--Pearson lower confidence bounds over $N{=}30$ seed panels at
+$\delta{=}0.05$ rather than single-run anecdotes (e.g., the field
+harvester's tactile-perception claim holds with $\hat p = 0.50$, bound
+$0.34$; its honest-failure claim at $\hat p = 1.00$, bound $0.90$). The
+same discipline extends to knowledge management: the identification and
+discovery claims live on an append-only, hash-chained ledger whose files an
+independent validator (no shared code) re-verifies, and a claim transferred
+across bodies re-enters probation with its falsifier re-armed --- the
+UR5e-to-Panda protocol transfer in the battery cuts Panda discovery cost by
+41\% while being graduated by Panda-local evidence only.
 
 \section*{AI-Usage Disclosure}
 AI coding assistants (Anthropic Claude) were used for code implementation and

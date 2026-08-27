@@ -66,11 +66,28 @@ include/usk/
                            (Slotine-Li), skill memory, self-practice, safe halt
   walker.h                 terrain-adaptive walker: friction cone, water drag,
                            terrain memory, autonomous exploration, adaptive envelope
-tests/            16 gate suites (every mechanism has a test built to falsify it)
+  spatial_rne.h            tree-generic GENERATED regressor (12n params)
+  epistemic.h              claim ledger calculus + THE CORPUS (hash-chained
+                           save/load, cross-body transfer on probation)
+  certificate.h            earned braking certificates with probed coverage
+  skill_algebra.h / minting.h   composable skills; the machine mints new ones
+  curriculum.h             evidence-gated self-experimentation
+tests/            23 gate suites (every mechanism has a test built to falsify it)
+mujoco/           real-physics layers: UR5e/Panda discovery, sabotage, the
+                  strawberry field mission, cross-body corpus transfer
+tools/            panel_runner.py (seed panels + Clopper-Pearson bounds,
+                  margin profiles), dossier.py + validate_dossier.py
+                  (machine-readable safety case + independent validator)
 demo/             browser ports of the above + serve.py
-paper/            two paper drafts + N=50 statistics + verified related work
+paper/            three paper drafts + N=50 statistics + verified related work
 USK_SPEC.md       full architecture spec       PROGRESS.md   engineering log (Hebrew)
+GAUNTLET.md       benchmark rules: submissions are seed-panel artifacts;
+                  the reported number is the lower confidence bound
 ```
+
+Stochastic mission claims are certified as DISTRIBUTIONS, not single runs:
+`exam/PANEL_REPORT.md` carries N=30 seed-panel bounds (delta 0.05), every
+member bit-replayable via `USK_SEED=k USK_PANEL=1`.
 
 ## Design rules that run through everything
 

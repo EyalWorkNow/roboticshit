@@ -101,8 +101,9 @@ def beta_ppf_lower(delta, s, n):
     return lo
 
 
-def run_member(script, seed, timeout):
-    env = dict(os.environ, USK_SEED=str(seed), USK_PANEL="1")
+def run_member(script, seed, timeout, pert=0.0):
+    env = dict(os.environ, USK_SEED=str(seed), USK_PANEL="1",
+               USK_PERT=str(pert))
     t0 = time.time()
     try:
         out = subprocess.run([PY, os.path.basename(script)], cwd=os.path.join(ROOT, os.path.dirname(script)),
@@ -126,6 +127,10 @@ def main():
     ap.add_argument("--jobs", type=int, default=max(2, (os.cpu_count() or 4) - 2))
     ap.add_argument("--script", default="mujoco/usk_strawberry.py")
     ap.add_argument("--timeout", type=int, default=2400)
+    ap.add_argument("--profile", default=None,
+                    help="comma-separated perturbation radii (e.g. '0,0.5,1'):"
+                         " run --n members at EACH radius and emit the margin"
+                         " profile r -> p(r) with bounds")
     ap.add_argument("--gate", action="store_true",
                     help="assert the declared bars against an EXISTING "
                          "exam/panel_results.json (no rerun)")
@@ -159,6 +164,56 @@ def main():
             sys.exit(1)
         print(f"panel gate OK — {len(GATE_BARS)} distribution certificates hold "
               f"(N={n}, delta={saved['delta']})")
+        return
+
+    # ---- margin profile mode (MASTER_PLAN_2 R1): r -> p(r) ----
+    if args.profile is not None:
+        radii = [float(x) for x in args.profile.split(",")]
+        prof = []
+        for rr in radii:
+            members = []
+            with cf.ProcessPoolExecutor(max_workers=args.jobs) as ex:
+                futs = {ex.submit(run_member, args.script, k, args.timeout, rr): k
+                        for k in range(args.n)}
+                for fut in cf.as_completed(futs):
+                    m = fut.result()
+                    members.append(m)
+                    print(f"  r={rr} member {m['seed']}: "
+                          + ("CRASH" if m.get("crashed") else
+                             f"binned={m.get('binned')} grasps={m.get('grasps')} "
+                             f"v2_caught={m.get('v2_caught')}"), flush=True)
+            ok = [m for m in members if not m.get("crashed")]
+            n = len(ok)
+            row = {"r": rr, "n": n, "members": sorted(members, key=lambda m: m["seed"])}
+            for name, pred in [
+                ("binned>=1", lambda m: (m.get("binned") or 0) >= 1),
+                ("grasps>=5", lambda m: (m.get("grasps") or 0) >= 5),
+                ("v2_caught", lambda m: bool(m.get("v2_caught")))]:
+                s_ = sum(1 for m in ok if pred(m))
+                row[name] = {"s": s_, "p": round(s_ / n, 3) if n else 0,
+                             "lb": round(beta_ppf_lower(args.delta, s_, n), 3) if n else 0}
+            prof.append(row)
+        with open(os.path.join(ROOT, "exam", "margin_profile.json"), "w") as fh:
+            json.dump({"delta": args.delta, "n_per_radius": args.n,
+                       "scope": "berry position ±30r mm, berry mass ±20r %, "
+                                "detector/RTK sigma x(1+r), noise streams by seed",
+                       "profile": prof}, fh, indent=1)
+        lines = ["# Margin profile (R1 — the scope of a claim is a measure)", "",
+                 f"N = {args.n} members per radius, delta = {args.delta}. "
+                 "r scales a declared physical+sensor perturbation ball; "
+                 "r=0 is the nominal mission. Replay: "
+                 "`USK_SEED=k USK_PERT=r USK_PANEL=1 python3.11 mujoco/usk_strawberry.py`.",
+                 "",
+                 "| r | binned>=1 p (bound) | grasps>=5 p (bound) | v2_caught p (bound) |",
+                 "|---|---|---|---|"]
+        for row in prof:
+            lines.append(f"| {row['r']} | "
+                         f"{row['binned>=1']['p']:.2f} ({row['binned>=1']['lb']:.2f}) | "
+                         f"{row['grasps>=5']['p']:.2f} ({row['grasps>=5']['lb']:.2f}) | "
+                         f"{row['v2_caught']['p']:.2f} ({row['v2_caught']['lb']:.2f}) |")
+        with open(os.path.join(ROOT, "exam", "MARGIN_PROFILE.md"), "w") as fh:
+            fh.write("\n".join(lines) + "\n")
+        print("\n".join(lines))
         return
 
     results = []
