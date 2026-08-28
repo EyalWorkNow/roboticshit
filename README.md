@@ -8,7 +8,7 @@ region, schedules its own practice when uncertain, and **halts honestly with a
 named reason** instead of acting outside its declared validity envelope.
 
 Every claimed behavior has a falsifying test; everything replays bit-exactly
-(counter-based RNG). 16 gate suites run in CI. MIT licensed.
+(counter-based RNG). 16 gate suites run in CI. Proprietary — all rights reserved.
 
 ## Try the simulators (no build needed)
 
