@@ -111,13 +111,23 @@ def berry_geom(i, x, y, r, m, shape):
 MJCF = f"""
 <mujoco model="usk_harvester">
   <option timestep="{DT}" gravity="0 0 -9.81" integrator="implicitfast"/>
-  <visual><global offwidth="1280" offheight="720"/></visual>
+  <visual>
+    <global offwidth="1280" offheight="720"/>
+    <headlight ambient="0.32 0.32 0.34" diffuse="0.65 0.65 0.62" specular="0.15 0.15 0.15"/>
+    <quality shadowsize="4096"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.48 0.66 0.92" rgb2="0.86 0.92 0.99" width="256" height="256"/>
+    <texture name="fieldtex" type="2d" builtin="checker" rgb1="0.30 0.42 0.25" rgb2="0.35 0.49 0.30" width="256" height="256"/>
+    <material name="fieldmat" texture="fieldtex" texrepeat="20 6" specular="0.05" shininess="0.1"/>
+  </asset>
   <worldbody>
-    <geom name="floor" type="plane" size="14 4 0.1" friction="1.05 0.008 0.0002"/>
+    <light directional="true" pos="4 -3 6" dir="-0.35 0.3 -0.85" diffuse="0.85 0.85 0.8" specular="0.25 0.25 0.25" castshadow="true"/>
+    <geom name="floor" type="plane" size="14 4 0.1" friction="1.05 0.008 0.0002" material="fieldmat"/>
     <body name="cart" pos="0 0 0.145">
       <freejoint/>
       <geom name="chassis" type="box" size="0.34 0.22 0.055" pos="0 0 0.06"
-            mass="24" friction="0.6"/>
+            mass="24" friction="0.6" rgba="0.92 0.93 0.95 1"/>
       <site name="imu" pos="0 0 0.1"/>
       <body name="wheelL" pos="-0.10 0.24 -0.005">
         <joint name="wL" type="hinge" axis="0 1 0" damping="0.35"/>
