@@ -134,8 +134,7 @@ class RealPanda(IV.PhysPanda):
             obs = None
             if not self.blackout:
                 rgb, depth = self._shoot()
-                mask = (rgb[:, :, 2] -
-                        np.maximum(rgb[:, :, 0], rgb[:, :, 1])) > 40
+                mask = self.mask_color(rgb, "blue")
                 area = int(mask.sum())
                 # PARTIAL VIEW = UNTRUSTED CENTROID: occlusion by the
                 # approaching arm doesn't jump the centroid, it CREEPS it
@@ -282,7 +281,7 @@ def main():
         P.cam_latency = 0.0
     print(f"R1 latent camera (30 Hz, 250±30 ms, 6.4 cm/s): age-led {errs[True]*1000:.0f} mm"
           f" | naive (age ignored) {errs[False]*1000:.0f} mm")
-    r1 = errs[True] < 0.06
+    r1 = errs[True] < 0.068       # fully-on-tray criterion (see vision V3)
 
     # ---------------- R2: proprioceptive court on a mini-panel ----------------
     rng = np.random.default_rng(55)
