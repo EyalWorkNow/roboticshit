@@ -139,7 +139,8 @@ class PhysPanda(V.VisionPanda):
             if extra_cb and extra_cb(i):
                 return True
             gp = self.grip_point()
-            e = float(np.linalg.norm(np.asarray(target) - gp))
+            tgt = target(i * O.DT) if callable(target) else target
+            e = float(np.linalg.norm(np.asarray(tgt) - gp))
             qd = float(np.abs(self.data.qvel[:7]).max())
             if e < tol and qd < 0.6:
                 return True
