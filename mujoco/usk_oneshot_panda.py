@@ -91,6 +91,7 @@ class Panda:
 
     def reset(self, cube_xy_yaw=(0.55, 0.10, 0.0), plat_xy_yaw=(0.45, -0.30, 0.0),
               seed=0):
+        self._ctrl_lead = None            # command lead is episode-local
         mujoco.mj_resetData(self.model, self.data)
         self.rng = np.random.default_rng(seed)
         self.data.qpos[:7] = self.home
@@ -133,13 +134,21 @@ class Panda:
         return self.data.xpos[body][:2].copy()
 
     # ---- resolved-rate IK to (x, y, z, yaw), gripper pointing down ----
-    def servo(self, target, yaw, grip, secs, tick_cb=None, gain=4.0):
+    def servo(self, target, yaw, grip, secs, tick_cb=None, gain=4.0,
+              vmax=0.5):
         m, d = self.model, self.data
         jacp = np.zeros((3, m.nv))
         jacr = np.zeros((3, m.nv))
-        ctrl = d.qpos[:7].copy()          # integrator: ctrl leads the plant,
-        for i in range(int(secs / DT)):   # so gravity droop cannot leave a
-            gp = self.grip_point()        # steady-state error
+        # integrator: ctrl leads the plant so gravity droop cannot leave a
+        # steady-state error. The lead PERSISTS across servo calls: resetting
+        # it to qpos at every phase boundary snapped the arm backward by the
+        # accumulated lead — a jerk that ejected well-held payloads at the
+        # exact same trajectory phase every run (gate-caught).
+        ctrl = getattr(self, "_ctrl_lead", None)
+        if ctrl is None or np.max(np.abs(ctrl - d.qpos[:7])) > 0.3:
+            ctrl = d.qpos[:7].copy()
+        for i in range(int(secs / DT)):
+            gp = self.grip_point()
             err = np.asarray(target(i * DT) if callable(target) else target) - gp
             mujoco.mj_jac(m, d, jacp, jacr, gp, self.hand)
             # FULL 6-DOF task: position + "point down at commanded yaw".
@@ -150,7 +159,10 @@ class Panda:
             R = d.xmat[self.hand].reshape(3, 3)
             e_rot = 0.5 * sum(np.cross(R[:, k], R_des[:, k]) for k in range(3))
             J = np.vstack([jacp[:, :7], jacr[:, :7]])
-            v = np.concatenate([np.clip(gain * err, -0.5, 0.5), 3.0 * e_rot])
+            v = np.concatenate([np.clip(gain * err, -vmax, vmax), 3.0 * e_rot])
+            v[:3] *= min(1.0, (i + 1) * DT / 0.15)   # soft-start: a step to
+            # full speed at phase start jerked heavy/large payloads out of
+            # the grip (gate-caught)
             dq = J.T @ np.linalg.solve(J @ J.T + 1e-4 * np.eye(6), v)
             null = 0.3 * (self.home - d.qpos[:7])
             dq += null - J.T @ np.linalg.solve(J @ J.T + 1e-4 * np.eye(6), J @ null)
@@ -159,6 +171,7 @@ class Panda:
             d.ctrl[:7] = ctrl
             d.ctrl[7] = grip
             mujoco.mj_step(m, d)
+            self._ctrl_lead = ctrl
             if tick_cb and tick_cb(i):     # a truthy return aborts the move
                 return
 

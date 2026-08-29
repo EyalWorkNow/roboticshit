@@ -166,6 +166,7 @@ class VisionPanda(O.Panda):
         for qa in self.cube_qs[1:]:                     # in the camera's view
             self.place_obj(qa, (1.6, 1.6, 0), 0.026)
         obs, tru = [], []
+        self.cal_sqrt_areas = []
         for gx in (0.30, 0.48, 0.66):
             for gy in (-0.30, 0.0, 0.30):
                 self.place_obj(self.cube_qs[0], (gx, gy, 0.0), 0.026)
@@ -176,8 +177,14 @@ class VisionPanda(O.Panda):
                 assert p is not None, "calibration target not seen"
                 obs.append([p[0], p[1], 1.0])
                 tru.append([gx, gy])
+                self.cal_sqrt_areas.append(np.sqrt(red.sum()))
         A, *_ = np.linalg.lstsq(np.array(obs), np.array(tru), rcond=None)
         self.A = A                                       # (u,v,1) -> (x,y)
+        # size-bias constant, EARNED on the known 44 mm target: the mask's
+        # anti-aliased boundary ring adds ~2 px to sqrt(area), which read
+        # an 60 mm cube as 67 mm and mis-set the grasp height (gate-caught)
+        mpp = float(np.hypot(A[0, 0], A[0, 1]))
+        self.px_bias = float(np.mean(self.cal_sqrt_areas) - 0.044 / mpp)
         # yaw sign/offset: rotate the target, see which way pixels turn
         self.place_obj(self.cube_qs[0], (0.48, 0.0, 0.3), 0.026)
         mujoco.mj_forward(self.model, self.data)
@@ -230,22 +237,60 @@ class VisionPanda(O.Panda):
             out.append(np.array([xy[0], xy[1], self.yaw_sign * p[3]]))
         return out
 
+    # ---- pad-force sensor: is weight passing through the fingers? ----
+    # (the gap band mistook a firmly held cube for a lost one and the
+    # "recovery" opened the fingers mid-air — gate-caught in V4)
+    def pad_load(self):
+        m, d = self.model, self.data
+        f6 = np.zeros(6)
+        total = 0.0
+        for c in range(d.ncon):
+            con = d.contact[c]
+            b1, b2 = m.geom_bodyid[con.geom1], m.geom_bodyid[con.geom2]
+            fingers = {self.fl, self.fr}
+            if (b1 in fingers) == (b2 in fingers):
+                continue
+            other = b2 if b1 in fingers else b1
+            if other in (0, self.hand):
+                continue
+            mujoco.mj_contactForce(m, d, c, f6)
+            total += abs(f6[0])
+        return total
+
     # ---- tactile lateral search (harvester protocol, ported) ----
-    def tactile_grasp(self, est_xy, yaw, grasp_z, cam=None):
+    def tactile_grasp(self, est_xy, yaw, grasp_z, cam=None, side=None):
+        ok = (lambda: self.grasped_sized(side)) if side is not None \
+            else self.grasped
         cb = (lambda i: cam.tick(self)) if cam else None
         for off in [(0, 0), (0, -0.015), (0, 0.015), (-0.015, 0), (0.015, 0),
-                    (0, -0.03), (0, 0.03), (-0.03, 0), (0.03, 0)]:
+                    (0, -0.03), (0, 0.03), (-0.03, 0), (0.03, 0),
+                    (-0.022, -0.022), (0.022, -0.022), (-0.022, 0.022),
+                    (0.022, 0.022), (0, -0.045), (0, 0.045),
+                    (-0.045, 0), (0.045, 0)]:
             t = np.array([est_xy[0] + off[0], est_xy[1] + off[1], 0.25])
             self.servo(t, yaw, 255, 0.9, cb)
             self.servo(np.array([t[0], t[1], grasp_z]), yaw, 255, 1.0, cb)
             self.servo(np.array([t[0], t[1], grasp_z]), yaw, 0, 0.6, cb)
-            if self.grasped():
+            if ok():
                 # verify UNDER LOAD: a corner pinch passes the close-time
                 # gap check and drops the cube the moment it must carry
                 # weight (gate-caught) — the lift is the court
                 self.servo(np.array([t[0], t[1], 0.15]), yaw, 0, 0.8, cb)
-                if self.grasped():
-                    return off
+                if ok():
+                    # RE-SEAT: a lateral-search grasp is eccentric by up to
+                    # one search step; under carry acceleration it squirted
+                    # the object UP onto the back of the gripper
+                    # (gate-caught). Set it down, reopen, close again —
+                    # parallel jaws self-center — and re-verify.
+                    self.servo(np.array([t[0], t[1], grasp_z]), yaw, 0,
+                               0.7, cb)
+                    self.servo(np.array([t[0], t[1], grasp_z]), yaw, 255,
+                               0.35, cb)
+                    self.servo(np.array([t[0], t[1], grasp_z]), yaw, 0,
+                               0.6, cb)
+                    self.servo(np.array([t[0], t[1], 0.15]), yaw, 0, 0.8, cb)
+                    if ok():
+                        return off
             self.servo(np.array([t[0], t[1], 0.25]), yaw, 255, 0.8, cb)
         return None
 
@@ -275,11 +320,24 @@ def run_vision_pickplace(P, prog, cam=None, plat_vel=None, cube_est=None,
     if cube is None:
         return False, "cube not seen"
     gxy, gyaw = O.OneShotProgram.from_frame(cube, prog.grasp_off)
-    P.servo(np.array([gxy[0], gxy[1], 0.25]), gyaw, 255, 1.6, drift)
-    P.servo(np.array([gxy[0], gxy[1], prog.grasp_z]), gyaw, 255, 1.2, drift)
-    P.servo(np.array([gxy[0], gxy[1], prog.grasp_z]), gyaw, 0, 0.6, drift)
-    careful = 1.0
-    P.servo(np.array([gxy[0], gxy[1], 0.30]), gyaw, 0, 0.9, drift)
+    careful = 1.8 if P.blackout else 1.0   # no camera -> drive carefully
+    if P.blackout:
+        # no camera: EVERY grasp goes through the touch protocol — a direct
+        # grasp on a stale estimate is eccentric by construction, and an
+        # eccentric grip squirted the cube onto the gripper's back under
+        # carry acceleration (gate-caught)
+        off = P.tactile_grasp(cube[:2], gyaw, prog.grasp_z, cam)
+        if off is None:
+            return False, "tactile search exhausted"
+        gxy = np.array([cube[0] + off[0], cube[1] + off[1]])
+        P.servo(np.array([gxy[0], gxy[1], 0.30]), gyaw, 0,
+                0.9 * careful, drift)
+    else:
+        P.servo(np.array([gxy[0], gxy[1], 0.25]), gyaw, 255, 1.6, drift)
+        P.servo(np.array([gxy[0], gxy[1], prog.grasp_z]), gyaw, 255, 1.2,
+                drift)
+        P.servo(np.array([gxy[0], gxy[1], prog.grasp_z]), gyaw, 0, 0.6, drift)
+        P.servo(np.array([gxy[0], gxy[1], 0.30]), gyaw, 0, 0.9, drift)
     if not P.grasped():                      # verified UNDER LOAD, post-lift
         if cube_est is None:
             P.peek(cam)                      # vision available: look again
@@ -313,6 +371,19 @@ def run_vision_pickplace(P, prog, cam=None, plat_vel=None, cube_est=None,
         a 4 cm/s platform (gate-caught). Lead = last fix + v_est * lag."""
         if state["i"] % 25 == 1 or state["plat"] is None:
             sgt = P.see("plat")
+            # INNOVATION GATE: the arm + carried object partially occlude
+            # the platform and the visible-part centroid jumps +-45 mm
+            # (measured) — a platform gliding at 4 cm/s cannot move 30 mm
+            # between sightings. An implausible jump is an occlusion
+            # artifact, not motion: reject it, keep predicting.
+            if sgt is not None and state["plat"] is not None:
+                since = (state["i"] - state.get("acc", 0)) * O.DT
+                radius = 0.03 + 0.06 * since       # grows: a stuck gate
+                if np.linalg.norm(sgt[:2] - state["plat"][:2]) > radius:
+                    sgt = None                     # around a runaway
+                else:                              # prediction rejected
+                    state["acc"] = state["i"]      # everything (359 mm,
+                                                   # gate-caught) — re-lock
             if sgt is not None:
                 state["plat"] = sgt
                 state["hist"].append((state["i"], sgt[:2].copy()))
@@ -355,7 +426,7 @@ def run_vision_pickplace(P, prog, cam=None, plat_vel=None, cube_est=None,
 
         def mon(i):
             tick(i)
-            if i % 50 == 0 and not P.grasped():
+            if i % 50 == 0 and P.pad_load() < 0.3:
                 lost["at"] = P.grip_point()[:2].copy()
                 return True
 
