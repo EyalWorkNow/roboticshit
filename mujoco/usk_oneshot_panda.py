@@ -62,7 +62,7 @@ SCENE = f"""
     </body>
     <body name="plat" pos="0.45 -0.30 0.01">
       <freejoint/>
-      <geom type="box" size="0.06 0.06 0.011" mass="1.2" rgba="0.16 0.35 0.65 1"
+      <geom type="box" size="0.09 0.09 0.011" mass="1.2" rgba="0.16 0.35 0.65 1"
             friction="1.0 0.01 0.0004" condim="6"/>
     </body>
   </worldbody>
@@ -159,8 +159,8 @@ class Panda:
             d.ctrl[:7] = ctrl
             d.ctrl[7] = grip
             mujoco.mj_step(m, d)
-            if tick_cb:
-                tick_cb(i)
+            if tick_cb and tick_cb(i):     # a truthy return aborts the move
+                return
 
     def grasped(self):
         # verified grasp: fingers stopped short of full close = something inside
