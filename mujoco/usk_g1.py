@@ -212,7 +212,12 @@ class G1:
             ctrl_arm = ctrl_arm + dq * DT
             for k, a in enumerate(ARM):
                 lo, hi = m.actuator_ctrlrange[a]
-                d.ctrl[a] = np.clip(ctrl_arm[k], lo, hi)
+                # ANTI-WINDUP: clamp the integrator itself, not just the
+                # command — an unreachable target wound it far past the
+                # joint limits and the unwinding arm flailed a meter wide
+                # and toppled the robot (gate-caught on the walking body)
+                ctrl_arm[k] = np.clip(ctrl_arm[k], lo, hi)
+                d.ctrl[a] = ctrl_arm[k]
             hc = self.hand_cmd(grip_frac)
             for k, a in enumerate(HAND):
                 lo, hi = m.actuator_ctrlrange[a]
