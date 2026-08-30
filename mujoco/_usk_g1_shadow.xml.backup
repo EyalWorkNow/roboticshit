@@ -281,14 +281,15 @@
                         <geom class="visual" mesh="right_wrist_pitch_link"/>
                         <geom class="collision" mesh="right_wrist_pitch_link"/>
                         <body name="right_wrist_yaw_link" pos="0.046 0 0">
-            <attach model="shadow_rh" body="rh_wrist" prefix="sh_"/>
+            <body name="rh_mount" pos="0.05 0 -0.213">
+              <attach model="shadow_rh" body="rh_wrist" prefix="sh_"/>
+            </body>
                           <inertial pos="0.0708244 -0.000191745 0.00161742" quat="0.493188 0.468078 0.526295 0.510571"
                             mass="0.254576" diaginertia="0.000646113 0.000559993 0.000147566"/>
                           <joint name="right_wrist_yaw_joint" axis="0 0 1" range="-1.61443 1.61443"
                             actuatorfrcrange="-5 5"/>
                           <geom class="visual" mesh="right_wrist_yaw_link"/>
                           <geom class="collision" mesh="right_wrist_yaw_link"/>
-                          <geom pos="0.0415 -0.003 0" quat="1 0 0 0" class="visual" mesh="right_rubber_hand"/>
                         </body>
                       </body>
                     </body>
