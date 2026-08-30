@@ -124,13 +124,14 @@
   </header>
 
   <div class="proof">
-    <div><div class="n">1 demo</div><div class="l">→ autonomous pick-and-place in a fully relocated scene (15&nbsp;mm)</div></div>
-    <div><div class="n">0 hrs GPU</div><div class="l">runs on a laptop CPU; deterministic, bit-identical replay</div></div>
-    <div><div class="n">8 mm</div><div class="l">robot derives its own kinematic tree from encoders + one IMU</div></div>
-    <div><div class="n">41%</div><div class="l">discovery-cost saving when knowledge transfers UR5e → Panda</div></div>
+    <div><div class="n">1 demo</div><div class="l">→ autonomous execution in fully relocated scenes; taught once, never retrained</div></div>
+    <div><div class="n">86/100</div><div class="l">consecutive cycles, no resets — randomized light, colors, mass, size, friction (CP95 ≥ 0.79)</div></div>
+    <div><div class="n">8/8</div><div class="l">parts weight-and-size sorted by a Panda — the arm weighs with its own joints, no scale</div></div>
+    <div><div class="n">±5%</div><div class="l">self-weighing accuracy from joint efforts vs. an earned empty-hand baseline</div></div>
     <div><div class="n"><span class="from">5,960</span> → <span class="to">0</span></div><div class="l">envelope violations: a black-box policy raw vs. USK-shielded (UR5e)</div></div>
+    <div><div class="n">0 hrs GPU</div><div class="l">laptop CPU only; deterministic, bit-identical replay</div></div>
   </div>
-  <p class="proofnote">every number gate-verified · 24 C++ suites + 12 MuJoCo layers · N=30 seed panels with Clopper–Pearson bounds</p>
+  <p class="proofnote">every number gate-verified · 24 C++ suites + 6 MuJoCo gate suites on manufacturer robot models · seed panels with Clopper–Pearson bounds</p>
 
   <section>
     <p class="op">[assert] what it is</p>
@@ -153,7 +154,8 @@
       <div class="cap"><b>Self-discovered body</b><span>From raw encoders and a single wrist IMU, the robot derives its own kinematic tree — axes to 1.1°, lengths to millimeters — and rebuilds it after physical sabotage, localizing the damage by name.</span></div>
       <div class="cap"><b>Certified safety envelope</b><span>Braking is measured by probes, never assumed. The stop bound is an earned claim with declared coverage — the arm refuses speeds its evidence cannot back.</span></div>
       <div class="cap"><b>The Safety Shield</b><span>The certificate layer wraps <i>any</i> third-party policy — a neural network, a vendor controller — and makes it envelope-safe with named halts. Retrofit, not replace.</span></div>
-      <div class="cap"><b>Sensors on probation</b><span>Cameras earn their declared accuracy against touch and encoder ground truth. A lying camera (+30&nbsp;mm injected bias) is caught and compensated end-to-end.</span></div>
+      <div class="cap"><b>Sensors on probation</b><span>Vision is real pixels: dual self-calibrated cameras (bias 0.3&nbsp;mm, σ&nbsp;1&nbsp;mm earned at gate time), 30&nbsp;Hz frames with 250&nbsp;ms latency led by observation age. A lying camera is caught by touch; a camera blackout mid-task is absorbed — the part is sorted by tactile search alone.</span></div>
+      <div class="cap"><b>Physical invariance</b><span>Taught once at Earth gravity on one cube: the same program handles 20–350&nbsp;g, 30–51&nbsp;mm, Mars-to-2×-Earth gravity and slick surfaces (19/20 random-physics panel), weighs every part with its own joints, and REFUSES by name what exceeds its gripper's earned envelope.</span></div>
       <div class="cap"><b>Compounding skill corpus</b><span>Skills compose (sequence, retarget, transfer across bodies and from 2-D to 3-D), and a curriculum layer mints new skills it was never taught — each adoption evidence-gated.</span></div>
     </div>
   </section>
@@ -175,8 +177,18 @@
   </section>
 
   <section>
-    <p class="op">[fork] flagship result</p>
+    <p class="op">[fork] flagship results</p>
     <div class="shield">
+      <h3>The Sorting Cell — a full industrial shift, no external instruments</h3>
+      <p>Incoming inspection on a Franka Panda: eight parts of unknown
+      weight and size arrive under changing lighting; each is seen, grasped,
+      verified under load, <b>weighed by the arm's own joints</b>, and sorted
+      against a declared spec — 8/8 on the correct tray, 9.4&nbsp;s per part.
+      One part arrives during a camera blackout and is sorted entirely by
+      touch. Weight-sorting without a scale is a capability only a
+      self-sensing robot can offer.</p>
+    </div>
+    <div class="shield" style="margin-top:12px">
       <h3>The Safety Shield, demonstrated on a manufacturer UR5e model</h3>
       <p>A fixed black-box neural policy drives the arm's torques. Raw, it
       repeatedly leaves the declared workspace. Wrapped by the shield — which
@@ -202,8 +214,9 @@
 
   <div class="honest"><b>Validation status, stated plainly:</b> all results are
   simulation-verified (MuJoCo with manufacturer robot models, plus USK's own
-  deterministic engine) under declared sensor noise. The architecture is
-  engine-agnostic by construction; hardware validation on a physical UR5e is
+  deterministic engine) under declared sensor noise, camera latency, and
+  per-episode randomized lighting and physics. The architecture is
+  engine-agnostic by construction; hardware validation on a physical arm is
   the designated next milestone. This dossier contains no extrapolated claims.</div>
 
   <footer>
