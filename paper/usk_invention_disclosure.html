@@ -1,0 +1,335 @@
+<title>USK Invention Disclosure</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600;700&family=Public+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --paper: #F7F8F6; --ink: #16211F; --muted: #5A6663;
+    --line: #D8DDD9; --gate: #1B7A5A; --gate-soft: #E4EFE9;
+    --warn: #8A5A00; --warn-soft: #F6EBD4;
+    --card: #FFFFFF; --mono-bg: #EEF1EE;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #131715; --ink: #E8ECE9; --muted: #97A29C;
+      --line: #2A322E; --gate: #4FB98E; --gate-soft: #1A2B24;
+      --warn: #E0B25C; --warn-soft: #2B2416;
+      --card: #1A1F1C; --mono-bg: #1E2521;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #131715; --ink: #E8ECE9; --muted: #97A29C;
+    --line: #2A322E; --gate: #4FB98E; --gate-soft: #1A2B24;
+    --warn: #E0B25C; --warn-soft: #2B2416;
+    --card: #1A1F1C; --mono-bg: #1E2521;
+  }
+  body { background: var(--paper); color: var(--ink);
+    font-family: "Public Sans", -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px; line-height: 1.65; margin: 0; }
+  .page { max-width: 860px; margin: 0 auto; padding: 48px 28px 64px; }
+  .masthead { border-bottom: 3px solid var(--ink); padding-bottom: 20px; }
+  .kicker { font-family: "IBM Plex Mono", monospace; font-size: 12px;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--gate);
+    margin: 0 0 10px; }
+  h1 { font-family: Spectral, Georgia, serif; font-weight: 700;
+    font-size: clamp(28px, 5vw, 40px); line-height: 1.1; margin: 0 0 10px;
+    text-wrap: balance; }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1px; background: var(--line); border: 1px solid var(--line); margin: 22px 0 0; }
+  .meta > div { background: var(--card); padding: 10px 14px; font-size: 13.5px; }
+  .meta b { display: block; font-family: "IBM Plex Mono", monospace;
+    font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 2px; font-weight: 500; }
+  h2 { font-family: Spectral, Georgia, serif; font-weight: 600; font-size: 23px;
+    margin: 0 0 8px; text-wrap: balance; }
+  h3 { font-family: Spectral, Georgia, serif; font-weight: 600; font-size: 17px;
+    margin: 18px 0 6px; }
+  p { max-width: 72ch; margin: 0 0 12px; }
+  section { margin-top: 36px; }
+  .inv { border: 1px solid var(--line); background: var(--card);
+    padding: 22px 24px 16px; margin-top: 18px; }
+  .inv .num { font-family: "IBM Plex Mono", monospace; font-size: 12px;
+    color: var(--gate); letter-spacing: .06em; margin: 0 0 4px; }
+  ul { max-width: 72ch; margin: 0 0 12px; padding-left: 22px; }
+  li { margin-bottom: 6px; }
+  .claims { background: var(--gate-soft); border-left: 3px solid var(--gate);
+    padding: 12px 16px; margin: 12px 0; }
+  .claims b { font-family: "IBM Plex Mono", monospace; font-size: 11px;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--gate); }
+  .rtp { font-family: "IBM Plex Mono", monospace; font-size: 12.5px;
+    background: var(--mono-bg); padding: 10px 14px; margin: 10px 0;
+    overflow-x: auto; line-height: 1.7; }
+  .warn { background: var(--warn-soft); border: 1px solid var(--warn);
+    padding: 16px 20px; margin-top: 24px; }
+  .warn b { color: var(--warn); }
+  .note { border: 1px dashed var(--muted); padding: 12px 16px; margin-top: 30px;
+    font-size: 13.5px; color: var(--muted); }
+  footer { margin-top: 40px; padding-top: 14px; border-top: 3px solid var(--ink);
+    font-size: 13px; display: flex; flex-wrap: wrap; gap: 8px 28px; }
+  .mono { font-family: "IBM Plex Mono", monospace; color: var(--muted); }
+</style>
+
+<div class="page">
+  <header class="masthead">
+    <p class="kicker">Confidential · attorney work-product preparation</p>
+    <h1>Invention Disclosure Record — USK</h1>
+    <p>Five related inventions in robot control, self-calibration, and
+    machine-verifiable safety, developed and reduced to practice in software
+    (deterministic simulation with manufacturer robot models). Prepared for
+    review by patent counsel toward one or more provisional applications.</p>
+    <div class="meta">
+      <div><b>Inventor</b>Eyal Atiya (sole inventor)</div>
+      <div><b>Development period</b>June 2026 – August 30, 2026</div>
+      <div><b>Evidence base</b>Private git repository with dated commits;
+        deterministic, bit-replayable test gates for every claim</div>
+      <div><b>Status</b>Not filed; no assignment; no third-party funding</div>
+    </div>
+  </header>
+
+  <div class="warn"><b>Material fact for counsel — prior public availability:</b>
+  the source repository was publicly accessible under an MIT license until
+  <b>August 28, 2026</b>, when it was made private and relicensed. Code
+  embodying Inventions 1–3 was committed while public (principally
+  August 25–27, 2026); Inventions 4–5 were developed after privatization
+  (August 30, 2026). Counsel should assess this as a potential inventor
+  self-disclosure: within the 12-month grace period in the United States
+  (35 U.S.C. §102(b)(1)), but potentially novelty-destroying in
+  absolute-novelty jurisdictions. Filing a US provisional promptly, and in
+  any case before August 2027, appears prudent. No papers, talks, sales, or
+  offers for sale have been made; no third party is known to have accessed
+  the repository.</div>
+
+  <section>
+    <h2>Common background</h2>
+    <p>Contemporary robot-learning systems encode competence in opaque neural
+    policies trained from large demonstration datasets. They cannot state what
+    they believe, why an action was taken, or under what conditions a safety
+    property holds; certification and post-incident audit are therefore
+    impractical. The inventions below share one architectural idea: every
+    operational belief of the machine is represented as an explicit,
+    testable, revocable claim, and every safety-relevant capability is
+    <i>measured on the physical plant</i> rather than assumed from a model.</p>
+  </section>
+
+  <section class="inv">
+    <p class="num">INVENTION 1</p>
+    <h2>Epistemic-ledger control architecture with falsifiers named at birth</h2>
+    <h3>Problem</h3>
+    <p>Robot software holds implicit beliefs (calibration constants, gain
+    envelopes, sensor accuracies) with no record of their justification, no
+    defined test that would invalidate them, and no audit trail when they
+    silently change.</p>
+    <h3>Summary</h3>
+    <p>A control architecture in which each machine belief is a ledger claim —
+    a tuple ⟨proposition, evidence, falsifier, scope⟩ — where the falsifying
+    test is <b>declared at the moment the claim is created</b>. Permitted
+    operations are: assert (enters on probation), add-evidence, graduate
+    (probation → load-bearing, only with evidence), falsify (permanent, with
+    the killing evidence attached), fork/resolve (competing hypotheses),
+    scope-restrict (survival by narrowing, superseding rather than editing),
+    and supersede. The record stream is append-only and folded through a hash;
+    a serialized corpus is reloaded only by replaying the stream through the
+    same fold, so statuses can never be trusted from a file (tamper-evident).
+    A cross-session hash chain links a robot's lifetime of knowledge. A claim
+    transferred to a new robot body re-enters on probation with its falsifier
+    re-armed. The runtime consumes claims directly: a controller whose
+    gain-envelope claim is falsified halts and can answer
+    "why do you believe this" as a provenance chain.</p>
+    <div class="claims"><b>Novel elements (claim candidates)</b>
+    <ul>
+      <li>Requiring a machine-executable falsifier to be specified at claim
+      creation, and gating controller authority on claim status.</li>
+      <li>Append-only, hash-folded belief stream whose load path is a replay
+      fold (statuses recomputed, never deserialized).</li>
+      <li>Scope-restriction as the sole survival path for a challenged claim
+      (supersede-not-edit), applied to live control parameters such as a
+      certified maximum speed.</li>
+      <li>Cross-body transfer semantics: transferred knowledge is a
+      probationary prior requiring local evidence to graduate.</li>
+    </ul></div>
+    <div class="rtp">Reduction to practice: epistemic.h; commits 2dda1fe
+    (ledger calculus, 2026-08-27), da35866 (corpus + hash chain), fc5670f
+    (transfer morphism, 41% discovery-cost saving UR5e→Panda). Gates E1–E4,
+    K1–K3; tamper drill caught an uncovered field (claims_hash added).</div>
+  </section>
+
+  <section class="inv">
+    <p class="num">INVENTION 2</p>
+    <h2>Earned safety certificates and the policy-agnostic safety shield</h2>
+    <h3>Problem</h3>
+    <p>Robot safety limits are declared by engineers (datasheet braking
+    distances, configured speed caps) rather than measured on the specific
+    machine; and learned policies offer no safety envelope at all.</p>
+    <h3>Summary</h3>
+    <p>A runtime safety layer whose stopping capability is <b>measured by
+    automatic probes on the actual plant</b>: multi-joint braking probes over
+    postures, kick patterns and randomized "churn" states yield an affine
+    certified-stop bound (distance ≤ a·v + b) fit as an envelope over every
+    probe sample, together with the per-joint velocity coverage in which it
+    was earned. At runtime every commanded torque is filtered: motion whose
+    certified stopping distance no longer fits the remaining envelope
+    triggers a latched whole-arm stop with a <b>named reason</b>; speeds
+    beyond probed coverage trigger a stop because the bound is not
+    extrapolated. If the earned bound cannot serve the declared operating
+    speed, the system either refuses to certify (by name) or survives by
+    scope-restricting the certified speed on the ledger of Invention 1.
+    The layer wraps <i>any</i> third-party policy (e.g., a neural network)
+    on <i>any</i> plant presented through a minimal interface, using a
+    measured per-joint acceleration-gain matrix (earned by symmetric
+    gravity-cancelling micro-kicks) to govern commanded torques so no single
+    control step can exit the certified speed region — including coupled
+    effects between joints.</p>
+    <div class="claims"><b>Novel elements (claim candidates)</b>
+    <ul>
+      <li>Safety bound as an <i>earned claim</i> with declared coverage,
+      never extrapolated beyond probed states; out-of-coverage motion is
+      itself a stop condition with a distinct named reason.</li>
+      <li>Certified-speed scope-restriction: the operating speed limit is
+      derived from measured braking, not configuration.</li>
+      <li>Policy-agnostic torque governor built from a measured coupled
+      acceleration-gain matrix (one-step reachability constraint).</li>
+      <li>Refusal-by-name as a first-class output of calibration.</li>
+    </ul></div>
+    <div class="rtp">Reduction to practice: certificate.h, shield.h; commits
+    ad42e55 (phase D, 2026-08-27), f7c0706 (coverage-aware), ab77216
+    (shield, 2026-08-28), 628dd94 (UR5e demo: black-box policy, 5,960
+    violation ticks raw → 0 shielded across 20 seeds). Gates C1–C4, SH1–SH5.</div>
+  </section>
+
+  <section class="inv">
+    <p class="num">INVENTION 3</p>
+    <h2>Kinematic self-discovery from minimal sensing, with sabotage recovery</h2>
+    <h3>Problem</h3>
+    <p>Deploying control software on a robot requires hand-entered kinematic
+    models; physical damage silently invalidates them.</p>
+    <h3>Summary</h3>
+    <p>A method by which a serial robot derives its own kinematic tree from
+    joint encoders plus a <b>single</b> wrist inertial unit: gravity fixes the
+    ego frame at rest; per-joint excitation yields each axis direction from
+    orientation increments and each axis point from a least-squares
+    rigid-rotation fit using encoder-exact rotations. A bootstrap loop
+    subtracts each joint's predicted reaction from the others' measurements,
+    removing the bias produced by servo-held joints flexing in phase with
+    acceleration (measured ×1.3 lever bias otherwise). The same machinery
+    re-runs after physical damage: a structural tripwire (a kinematic
+    gravity-direction contract) detects damage invisible to torque
+    innovation, re-discovery localizes it by comparing invariant signatures
+    (naming the joint pair and bend angle), and a seized joint is rebuilt as
+    a shorter tree with the stuck link fused to its parent.</p>
+    <div class="claims"><b>Novel elements (claim candidates)</b>
+    <ul>
+      <li>Full tree recovery (axes and axis points) from encoders + one IMU
+      with the reaction-flex bootstrap.</li>
+      <li>Kinematic gravity contract as a damage tripwire orthogonal to
+      dynamic residuals.</li>
+      <li>Automatic re-declaration of a damaged machine as a different
+      machine (fused-joint tree), with the change recorded as ledger
+      supersession.</li>
+    </ul></div>
+    <div class="rtp">Reduction to practice: usk_discover.py, usk_body.py,
+    usk_sd3_sabotage.py; commits fced747, f18211c, dbdade8 (2026-08-26).
+    Axes ≤1.1°, lengths mm-scale on UR5e and 7-DOF Panda; 5° mount bend
+    localized exactly; seized joint rebuilt (feedforward ×9.4).</div>
+  </section>
+
+  <section class="inv">
+    <p class="num">INVENTION 4</p>
+    <h2>Proprioceptive part inspection: scale-free weighing and the load-based grasp court</h2>
+    <h3>Problem</h3>
+    <p>Sorting or inspecting parts by weight requires external scales and
+    fixed factory instrumentation; grippers report only finger position, so a
+    failed or degrading grasp is discovered by dropping the part.</p>
+    <h3>Summary</h3>
+    <p>An articulated arm weighs the object it holds by comparing averaged
+    joint-actuator efforts against an <b>earned empty-hand baseline</b>, both
+    captured by an identical deterministic ritual at one saved joint-space
+    posture (commanded joint vector frozen, servo allowed to settle to the
+    equilibrium that is a pure function of posture) — removing the
+    posture-mismatch error that otherwise dwarfs the payload signal (a
+    task-space arrival tolerance of 8&nbsp;mm read as a 153&nbsp;g phantom at
+    typical servo stiffness). Measured accuracy ±5%. The measured mass then
+    parameterizes downstream handling (transport acceleration budget). Grasp
+    integrity is judged continuously by load-bearing evidence (finger
+    encoders against an earned empty-close gap, plus gripper effort), with
+    verification <i>under load after lifting</i> rather than at close time —
+    rejecting corner-pinch grasps that pass positional checks — and a
+    detected loss triggers an autonomous tactile lateral search around the
+    grip point at the moment of loss. Applied end-to-end: an unmanned
+    inspection cell sorting parts by weight and size with no scale.</p>
+    <div class="claims"><b>Novel elements (claim candidates)</b>
+    <ul>
+      <li>Scale-free weighing via effort deltas at a saved joint-vector
+      posture with a deterministic capture ritual (baseline and measurement
+      sharing gripper state and settle protocol).</li>
+      <li>Grasp verification as a post-lift, load-based court with live
+      monitoring and drop-point-seeded tactile recovery.</li>
+      <li>Mass-adaptive motion budgeting derived from the robot's own
+      measurement.</li>
+    </ul></div>
+    <div class="rtp">Reduction to practice: usk_realtime_panda.py,
+    usk_cell_panda.py; commits aa505cc, fd925c6 (2026-08-30). Weigh 80 g →
+    83 g, 350 g → 364 g; forced drop detected in 8 ms from encoders+effort
+    alone; sorting cell 8/8 correct including one camera-blackout part.</div>
+  </section>
+
+  <section class="inv">
+    <p class="num">INVENTION 5</p>
+    <h2>Perception on probation: sensors that earn, and can lose, their accuracy</h2>
+    <h3>Problem</h3>
+    <p>Vision pipelines trust declared sensor specifications; a biased,
+    latent, partially occluded, or failed camera silently corrupts action.</p>
+    <h3>Summary</h3>
+    <p>A sensing architecture in which each camera's projection and accuracy
+    are <b>earned</b>, not entered: the robot places its own calibration
+    target to fit pixel-to-world maps for multiple cameras (including an
+    oblique secondary view covering the primary's self-occlusion by the
+    arm), measures per-object viewpoint biases, and holds the results as
+    probationary ledger claims validated against touch and proprioceptive
+    ground truth (a deliberately biased camera is caught and quantified by
+    verified grasps). At runtime, observations carry capture timestamps and
+    quality grades: full-view sightings drive velocity estimation, partial
+    views (detected via an earned full-view area) fix position only,
+    physically implausible jumps are rejected by a time-widening innovation
+    gate, and action targets are led by observation age under measured
+    latency. Total sensor failure degrades to the tactile protocol of
+    Invention 4 rather than to error.</p>
+    <div class="claims"><b>Novel elements (claim candidates)</b>
+    <ul>
+      <li>Camera accuracy as a revocable ledger claim audited by tactile
+      ground truth during normal operation.</li>
+      <li>Quality-graded fusion keyed to an earned full-view area (partial
+      views cannot corrupt velocity estimates).</li>
+      <li>Age-led targeting with coverage-limited extrapolation under
+      asynchronous, latent frames.</li>
+    </ul></div>
+    <div class="rtp">Reduction to practice: usk_vision_panda.py,
+    usk_realtime_panda.py; commits 9aeccca, aa505cc, b7e274f (2026-08-30);
+    harvester lying-camera catch 98149c9 (2026-08-27). Earned bias 0.3 mm,
+    σ 1.0 mm; +30 mm injected camera lie caught and compensated; 30 Hz /
+    250 ms latency tracking of a moving target.</div>
+  </section>
+
+  <section>
+    <h2>Known prior art (inventor's awareness)</h2>
+    <p>Slotine &amp; Li adaptive manipulator control (1987); standard robot
+    calibration and payload-identification literature; control barrier
+    functions (Ames et al.); run-time assurance / Simplex architectures;
+    learned-policy shielding literature; IMOP (arXiv:2405.13178) and TReF-6
+    (arXiv:2509.00310) for frame inference; blockchain-style audit logs.
+    The inventor believes no prior art combines falsifier-at-creation belief
+    ledgers with control authority, earned (probed, coverage-scoped) safety
+    certificates, or the deterministic-ritual proprioceptive weighing
+    described above. A professional search is recommended.</p>
+  </section>
+
+  <div class="note">Prepared by the inventor with software assistance for
+  counsel review; this document is a technical disclosure, not legal advice.
+  All performance figures are from deterministic simulation gates (MuJoCo
+  with manufacturer robot models and the project's own engine); no physical
+  hardware embodiment exists yet. Full source, commit history, and
+  bit-replayable test gates are available to counsel under NDA.</div>
+
+  <footer>
+    <span><b>USK</b> · Falsificationist Robotics</span>
+    <span class="mono">contact: hh3466@gmail.com</span>
+    <span class="mono">prepared 2026-08-30</span>
+  </footer>
+</div>
