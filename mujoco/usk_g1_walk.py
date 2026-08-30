@@ -19,6 +19,7 @@ import os
 import numpy as np
 import mujoco
 import torch
+torch.set_num_threads(1)   # multi-thread reductions reorder float sums -> replay divergence (gate-caught)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RLROOT = os.path.join(HERE, "..", "external", "unitree_rl_gym")
@@ -51,6 +52,14 @@ class Walker:
         m = model
         self.policy = torch.jit.load(
             os.path.join(RLROOT, "deploy", "pre_train", "g1", "motion.pt"))
+        # BURN IN the jit profiling executor: torch re-optimizes the
+        # graph after the first calls and the numerics shift slightly —
+        # bit-replay from a snapshot diverged at the FIRST policy tick
+        # (gate-caught); after warmup the executor is stable
+        with torch.no_grad():
+            wz = torch.zeros(1, 47)
+            for _ in range(64):
+                self.policy(wz)
         self.leg_act = []
         self.leg_qadr = []
         self.leg_dadr = []
