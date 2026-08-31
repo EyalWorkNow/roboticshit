@@ -13,7 +13,17 @@
 - Isaac Sim 4.2+ ו-Isaac Lab 2.x מותקנים ([מדריך רשמי](https://isaac-sim.github.io/IsaacLab/main/source/setup/installation/index.html))
 - אפשרות ענן: AWS g5/g6 או Omniverse cloud
 
-## הרצה
+## הרצה — שתי דרכים
+
+### דרך א': ענן בלחיצה (סקריפטים מוכנים)
+```bash
+# על המק (דורש: brew install awscli && aws configure):
+cd isaac && bash cloud_launch.sh
+# ואז להדביק את 3 הפקודות שהוא מדפיס (scp → setup → run)
+# עלות: ~$1/שעה (g6.xlarge). לא לשכוח terminate בסוף!
+```
+
+### דרך ב': מכונת NVIDIA קיימת
 ```bash
 # 1) העתיקו את התיקייה isaac/ למכונת ה-NVIDIA, ולצידה את המשקולות:
 cp <repo>/external/unitree_rl_gym/deploy/pre_train/g1/motion.pt isaac/
