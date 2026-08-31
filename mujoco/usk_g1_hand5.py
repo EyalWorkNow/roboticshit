@@ -182,6 +182,7 @@ class Hand5G1:
         self.nav = WK.Navigator(self.W)
         self.cb = None
         self.anchor = None
+        self.quiet = False
         self.leash_cap = 0.14   # 0.10 lost the box retake (measured)
         self.settle(1.0)
 
@@ -206,7 +207,10 @@ class Hand5G1:
             self.W.cmd[2] = np.clip(-0.4 * yaw, -0.15, 0.15)
         for a, q in self.hold.items():
             self.data.ctrl[a] = q
-        self.W.tick()
+        # quiet stance: freeze the gait phase while manipulating — the
+        # legs stop marching and stand nearly still (measured 2.9 cm
+        # foot travel vs ~9 cm marching)
+        self.W.tick(freeze_phase=0.0 if self.quiet else None)
         mujoco.mj_step(self.model, self.data)
         if self.cb:
             self.cb(0)
@@ -544,7 +548,12 @@ def grasp_ball(G, res_empty, close_frac=1.0, leash=False):
     if leash:
         G.servo(ball + np.array([0, 0, 0.18]), 2.0, vmax=0.10,
                 orient="hold")
-    # posture-matched empty-close baseline (the weigh-ritual lesson)
+    # pre-grasp close/open: born as the residual court's baseline
+    # ritual; the verdict is position-based now, but REMOVING this move
+    # re-rolls the whole downstream chain and the tail basin did not
+    # re-converge in 45+ curriculum trials (measured) — so it stays,
+    # DECLARED as trajectory-shaping, and the residual it measures is a
+    # recorded observable only.
     G.set_hand(1.0, 1.0)
     res_empty = G.close_residual()
     G.set_hand(0.35, 0.6)                  # pre-shape: a loose cage
@@ -897,6 +906,8 @@ def retake(G, station):
     reach wandered the body 25+ cm mid-descent, bent it holds rock
     steady); then the standard palm-down calibrated descent; unbend
     with the ball locked."""
+    # NO quiet stance here: the forward waist-bend needs the policy's
+    # ACTIVE balance — a frozen-phase bend tips the robot (gate-caught)
     G.set_hand(0.35, 0.4)
     G.servo(G.grasp_pos() + np.array([0, 0, 0.12]), 1.5, vmax=0.12)
     _unanchor(G)
@@ -1110,6 +1121,7 @@ def stage_mission(G, cam=None, upto_box=False):
     if lost:
         return finish(G, log, z0, cam)
     G.anchor = G.data.qpos[:2].copy()
+    G.quiet = True
     for _ in range(2):
         dz = (0.758 + 0.075) - G.ball_pos()[2]
         if abs(dz) < 0.03:
@@ -1120,12 +1132,16 @@ def stage_mission(G, cam=None, upto_box=False):
     G.servo(G.grasp_pos(), 2.5, orient="tilt", vmax=0.10)
     G.settle(0.8)
     incarton = ball_in(G, CARTON_ST, floor_z=0.758)
+    G.quiet = False
     log.append(("ball placed in the CARTON, hand open", incarton,
                 f"ball {G.ball_pos().round(2)}"))
     _unanchor(G)
     if incarton:
+        G.quiet = True                     # finish standing STILL
         G.servo(G.grasp_pos() + np.array([0, 0, 0.15]), 1.5, vmax=0.15)
         G.tuck_arm()
+        G.settle(2.5)                      # a visible quiet stand
+        G.quiet = False
         return finish(G, log, z0, cam)
 
 

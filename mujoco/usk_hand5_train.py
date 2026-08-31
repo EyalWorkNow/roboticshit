@@ -159,21 +159,23 @@ def main():
     trials2 = 0
     sim2 = 0.0
     adopted = None
-    cands = [dict(stance=(-0.33, 0.13), bend=0.35, rot=0.22,
-                  dvmax=0.10, close=1.6)]
-    for stance in [(-0.31, 0.15), (-0.35, 0.13), (-0.33, 0.15),
-                   (-0.31, 0.13), (-0.29, 0.13), (-0.33, 0.11)]:
-        for bend in [0.35, 0.40, 0.32, 0.45]:
-            cands.append(dict(stance=stance, bend=bend, rot=0.22,
-                              dvmax=0.10, close=1.6))
+    cands = []
+    for stance in [(-0.33, 0.13), (-0.31, 0.15), (-0.35, 0.13),
+                   (-0.33, 0.15), (-0.31, 0.13)]:
+        for bend in [0.35, 0.40, 0.45]:
+            for roll in [1.5, 1.3, 1.7]:
+                cands.append(dict(stance=stance, bend=bend, rot=0.22,
+                                  dvmax=0.10, close=1.6, roll=roll))
     for cand in cands:
         trials2 += 1
+        H.FLIP_P['roll'] = cand.pop('roll') if 'roll' in cand else 1.5
         H.RETAKE_P.update(cand)
         G.restore(snap1)
         t0 = G.data.time
         took, inc, up = tail(G)
         sim2 += G.data.time - t0
         print(f"P2 trial {trials2}: {cand['stance']} bend={cand['bend']}"
+              f" roll={H.FLIP_P['roll']}"
               f" -> retake={took} carton={inc} upright={up}")
         if took and inc and up:
             adopted = dict(cand)
