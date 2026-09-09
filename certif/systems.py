@@ -111,6 +111,45 @@ class OptionPSR:
         return self.L + 1
 
 
+class MinimalE2E:
+    """Baseline E: the critical ablation. Same POINT predictor as C/D
+    (stagewise product x gamma), but the license rests on a single
+    anytime-valid lower CS placed DIRECTLY on end-to-end mission success.
+    No state merging, no adapter equivalence certificates, no stagewise
+    composition certificates, no dependency DAG beyond restarting the
+    end-to-end CS. Its whole purpose: measure how much of D's benefit is
+    just 'put a valid lower bound on mission success'."""
+    def __init__(self, L, delta=0.1, **_):
+        self.L = L
+        self.e2e = LowerCS(delta)
+        self.s = np.zeros(L); self.n = np.zeros(L)
+        self.gs = 0; self.gn = 0
+
+    def observe(self, ep, ref_ep=None):
+        self.e2e.push(bool(ep["Tchain"]))
+        for k in range(self.L):
+            if ep["reached"][k]:
+                self.n[k] += 1; self.s[k] += ep["Y"][k]
+        if ep["Ychain"]:
+            self.gn += 1; self.gs += ep["Tchain"]
+
+    @property
+    def p_lo(self):
+        return self.e2e.bound
+
+    @property
+    def p_hat(self):
+        q = np.where(self.n > 0, self.s / np.maximum(self.n, 1), 0.0)
+        g = self.gs / self.gn if self.gn else 0.0
+        return float(np.prod(q) * g)
+
+    def licensed(self, p_req):
+        return self.p_lo >= p_req
+
+    def memory_cells(self):
+        return self.L + 1
+
+
 class Certified:
     """Certified interface: anytime LOWER bound on P(T-chain) =
     (prod_k q_k^Y lower) * gamma_lower, union risk across stages+gamma.
