@@ -877,7 +877,7 @@ def deliver(G, station, floor_z, cap=0.10):
         if abs(dz) < 0.03:
             break
         G.servo(G.grasp_pos() + np.array([0, 0, dz]), 3.0, vmax=0.06,
-                orient="up")
+                orient="up", null_q=[-0.8, -0.52, 1.36, -0.25, 1.53, 1.0, 1.61])
     G.set_hand(0.2, 0.6)                   # open: ball rests free
     # pour tipping FORWARD (the 'tilt' axis): a straight palm-down tilt
     # rolled the ball back into the near corner every time (gate-caught)
@@ -1127,7 +1127,7 @@ def stage_mission(G, cam=None, upto_box=False):
         if abs(dz) < 0.03:
             break
         G.servo(G.grasp_pos() + np.array([0, 0, dz]), 3.0, vmax=0.06,
-                orient="up")
+                orient="up", null_q=[-0.8, -0.52, 1.36, -0.25, 1.53, 1.0, 1.61])
     G.set_hand(0.2, 0.6)
     G.servo(G.grasp_pos(), 2.5, orient="tilt", vmax=0.10)
     G.settle(0.8)

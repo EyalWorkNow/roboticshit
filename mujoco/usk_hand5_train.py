@@ -85,7 +85,7 @@ def tail(G):
         dz = (0.758 + 0.075) - G.ball_pos()[2]
         if abs(dz) < 0.03: break
         G.servo(G.grasp_pos() + np.array([0, 0, dz]), 3.0, vmax=0.06,
-                orient="up")
+                orient="up", null_q=[-0.8, -0.52, 1.36, -0.25, 1.53, 1.0, 1.61])
     G.set_hand(0.2, 0.6)
     G.servo(G.grasp_pos(), 2.5, orient="tilt", vmax=0.10)
     G.settle(0.8)
@@ -161,11 +161,12 @@ def main():
     adopted = None
     cands = []
     for stance in [(-0.33, 0.13), (-0.31, 0.15), (-0.35, 0.13),
-                   (-0.33, 0.15), (-0.31, 0.13)]:
-        for bend in [0.35, 0.40, 0.45]:
-            for roll in [1.5, 1.3, 1.7]:
-                cands.append(dict(stance=stance, bend=bend, rot=0.22,
-                                  dvmax=0.10, close=1.6, roll=roll))
+                   (-0.33, 0.15), (-0.31, 0.13), (-0.29, 0.15)]:
+        for bend in [0.35, 0.40, 0.32, 0.45]:
+            for roll in [1.3, 1.5, 1.7]:
+                for rot in [0.22, 0.18]:
+                    cands.append(dict(stance=stance, bend=bend, rot=rot,
+                                      dvmax=0.10, close=1.6, roll=roll))
     for cand in cands:
         trials2 += 1
         H.FLIP_P['roll'] = cand.pop('roll') if 'roll' in cand else 1.5
@@ -196,6 +197,21 @@ def main():
           f"trials, {sim1+sim2:.0f} simulated s of practice, "
           f"{learn_wall:.0f} wall s")
     print(f"adopted: APPROACH_OFF={H.APPROACH_OFF}  RETAKE_P={adopted}")
+    # END-TO-END: replay the WHOLE mission fresh (no snapshots) with
+    # the adopted parameters — the only verdict that counts
+    G3 = H.Hand5G1()
+    G3.reset()
+    if ball_at is not None:
+        G3.data.qpos[G3.ball_q:G3.ball_q+2] = ball_at
+        mujoco.mj_forward(G3.model, G3.data)
+        G3.settle(0.3)
+    r3 = H.stage_cal(G3, loud=False)
+    e2e = segment_from(G3, r3)
+    if e2e:
+        took, inc, up = tail(G3)
+        e2e = took and inc and up
+    print(f"END-TO-END fresh replay: {'PERFECT' if e2e else 'diverged'}"
+          f" ({G3.data.time:.0f} sim-s)")
 
 
 if __name__ == "__main__":
