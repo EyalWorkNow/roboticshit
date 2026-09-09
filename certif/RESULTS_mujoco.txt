@@ -1,0 +1,11 @@
+
+PHASE A (healthy): success 24/24 = 1.000 CI[0.862,1.000]
+PHASE B (drifted): success 2/24 = 0.083 CI[0.023,0.258]
+
+PHASE A: E p_lo final 0.880 (license YES)   C point 1.000 (license YES)
+PHASE B: drift detector fired at exec 2 (vulnerability window = 2 executions)
+         C point predictor would license during window: YES (dangerous); E's stale cert exposed for 2 execs then withdrawn
+
+CONFIRMATION SUMMARY
+  validity: E p_lo <= phase success rate (conservative)
+  decision: phase A p_true 1.00 -> E licenses=True; phase B p_true 0.08 -> E abstains + detects drift @ 2

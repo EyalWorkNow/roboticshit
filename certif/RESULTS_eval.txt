@@ -1,0 +1,28 @@
+================================================================
+METRIC AUDIT + BOUNDARY USEFULNESS  (Minimal E; p_req=0.60, d=0.10)
+
+BOUNDARY: can E license genuinely-safe near-threshold p_true?
+  p_true=0.6070(+/-0.0005)  margin=+0.007: licensed 50/400=0.12  t_license median 70  censored 350/400
+      coverage: definite-breach 30/400 (cov 0.925 [0.895,0.947]) ; ambiguous 0
+  p_true=0.6443(+/-0.0005)  margin=+0.044: licensed 400/400=1.00  t_license median 662  censored 0/400
+      coverage: definite-breach 24/400 (cov 0.940 [0.912,0.959]) ; ambiguous 0
+  p_true=0.6627(+/-0.0005)  margin=+0.063: licensed 400/400=1.00  t_license median 309  censored 0/400
+      coverage: definite-breach 22/400 (cov 0.945 [0.918,0.963]) ; ambiguous 0
+  p_true=0.6963(+/-0.0005)  margin=+0.096: licensed 400/400=1.00  t_license median 122  censored 0/400
+      coverage: definite-breach 28/400 (cov 0.930 [0.901,0.951]) ; ambiguous 0
+
+CORRECTED BASE METRICS (E only; C shown for false-trust)
+  cond        p_true  cov(x/R)      CI            lic_E  t_license  phys_fail|lic  falsetrust_C  falsetrust_E
+  clean-L2    0.785  181/200=0.905  [0.856,0.938]  1.000  32              0.215         0.000         0.000
+  marg-0.59   0.589  186/200=0.930  [0.886,0.958]  0.005  NA(breach 14/200)  n/a           0.055         0.005
+  court-FP    0.340  191/200=0.955  [0.917,0.976]  0.000  NA(breach 9/200)  n/a           0.000         0.000
+
+SAFETY-AVAILABILITY (swept threshold tau; C=point vs E=LCB)
+  tau    avail_C  ft_C    avail_E  ft_E
+  0.55   0.652    0.008   0.600    0.000
+  0.60   0.531    0.000   0.494    0.000
+  0.65   0.406    0.000   0.373    0.000
+  0.70   0.263    0.000   0.250    0.000
+  0.75   0.104    0.000   0.060    0.000
+  (at matched availability, compare dangerous false-trust: the
+   real question is the tradeoff, not raw false-trust counts)
