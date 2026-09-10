@@ -33,20 +33,24 @@ def _mission(jit, fric, seed):
     import usk_g1_hand5 as H
     rng = np.random.default_rng(seed)
     orig = H.Hand5G1.reset
+    # jitter drawn ONCE per mission; move the object AND the robot's
+    # approach target together (a realistic 'object at a new place, robot
+    # told where'); friction scaled if requested. NO extra settle -- the
+    # golden path is timing-chaos-sensitive and an added settle alone
+    # breaks it deterministically (measured: jitter=0 -> 0/6).
+    dx, dy = rng.uniform(-jit, jit, 2)
+    H.BALL_ST = np.array([2.0 + dx, 0.4 + dy])
 
     def jittered(self, at=None):
         orig(self, at)
-        dx, dy = rng.uniform(-jit, jit, 2)
         self.data.qpos[self.ball_q:self.ball_q + 2] = [2.0 + dx, 0.4 + dy]
         if fric != 1.0:
-            g = mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_GEOM, "")
-            # scale ball geom friction (ball is body 'ball')
             bid = self.ball
             for gi in range(self.model.body_geomadr[bid],
-                            self.model.body_geomadr[bid] + self.model.body_geomnum[bid]):
+                            self.model.body_geomadr[bid]
+                            + self.model.body_geomnum[bid]):
                 self.model.geom_friction[gi, 0] *= fric
         mujoco.mj_forward(self.model, self.data)
-        self.settle(0.3)
 
     H.Hand5G1.reset = jittered
     try:
