@@ -1,0 +1,42 @@
+{
+  "schema": "usk-task-rbf-v1",
+  "payload": {
+    "max_units": 64,
+    "units": [
+      {
+        "task": "seal_dwell",
+        "context": {
+          "probe": 0.1880399435729984
+        },
+        "target": [
+          0.5052016488456786
+        ],
+        "samples": 1,
+        "pending": null
+      },
+      {
+        "task": "seal_dwell",
+        "context": {
+          "probe": 1.4086000174255375
+        },
+        "target": [
+          5.978849660530117
+        ],
+        "samples": 1,
+        "pending": null
+      },
+      {
+        "task": "seal_dwell",
+        "context": {
+          "probe": 0.7206253260345463
+        },
+        "target": [
+          2.5938884726906077
+        ],
+        "samples": 1,
+        "pending": null
+      }
+    ]
+  },
+  "sha256": "68f3ab48a920a8ed5030f40302afe9f656146d2be0491d2801bd85f4a9bad3b0"
+}

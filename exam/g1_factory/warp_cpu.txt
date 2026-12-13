@@ -1,0 +1,8 @@
+fixed (0.56, 12, 330) 60.625 True
+learned (0.56, 12, 330) 60.037 True
+fixed (0.39, 20, 420) 61.882 False
+learned (0.39, 20, 420) 60.053 True
+fixed (0.26, 29, 490) 63.328 False
+learned (0.26, 29, 490) 60.088 True
+fixed (0.52, 27, 435) 62.337 False
+learned (0.52, 27, 435) 60.059 True

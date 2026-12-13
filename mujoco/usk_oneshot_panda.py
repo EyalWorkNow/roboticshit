@@ -30,6 +30,7 @@ Watch a video:  python3.11 mujoco/usk_oneshot_panda.py --video oneshot.mp4
 """
 import os
 import sys
+import tempfile
 import numpy as np
 import mujoco
 
@@ -72,10 +73,16 @@ SCENE = f"""
 
 class Panda:
     def __init__(self):
-        xml_path = os.path.join(os.path.dirname(PANDA), "_usk_oneshot_scene.xml")
-        with open(xml_path, "w") as f:
-            f.write(SCENE)
-        self.model = mujoco.MjModel.from_xml_path(xml_path)
+        # Includes resolve relative to this directory. Different task variants
+        # must not overwrite each other's scene while loading the model.
+        scene = tempfile.NamedTemporaryFile(mode="w", dir=os.path.dirname(PANDA),
+                                            suffix=".xml", delete=False)
+        try:
+            with scene:
+                scene.write(SCENE)
+            self.model = mujoco.MjModel.from_xml_path(scene.name)
+        finally:
+            os.unlink(scene.name)
         self.data = mujoco.MjData(self.model)
         m = self.model
         self.hand = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "hand")
@@ -218,22 +225,29 @@ class OneShotProgram:
 def demonstrate(P, cam=None):
     """The 'human' drags the arm through the task once. The recorder keeps
     only sensor-side facts + perceived anchor poses AT the contact events."""
+    return _demonstrate_at(P, cam, (0., 0.))
+
+
+def _demonstrate_at(P, cam, release_xy):
+    """Vary the teacher's aim while keeping the measured platform as anchor."""
     cube = P.perceive(P.cube_q)
     plat = P.perceive(P.plat_q)
+    aim, _ = OneShotProgram.from_frame(plat, (*release_xy, 0.))
     events = {}
     cb = (lambda i: cam.tick(P)) if cam else None
     hover = np.array([cube[0], cube[1], 0.25])
     P.servo(hover, cube[2], 255, 1.6, cb)
     P.servo(np.array([cube[0], cube[1], 0.033]), cube[2], 255, 1.2, cb)
     P.servo(np.array([cube[0], cube[1], 0.033]), cube[2], 0, 0.8, cb)   # close
-    assert P.grasped(), "demo grasp failed"
+    if not P.grasped():
+        raise AssertionError("demo grasp failed")
     events["grasp"] = (P.grip_point().copy(), P.hand_yaw(), cube)
     P.servo(np.array([cube[0], cube[1], 0.30]), cube[2], 0, 1.0, cb)
-    P.servo(np.array([plat[0], plat[1], 0.30]), plat[2], 0, 1.6, cb)
-    P.servo(np.array([plat[0], plat[1], 0.105]), plat[2], 0, 1.2, cb)
+    P.servo(np.array([aim[0], aim[1], 0.30]), plat[2], 0, 1.6, cb)
+    P.servo(np.array([aim[0], aim[1], 0.105]), plat[2], 0, 1.2, cb)
     events["release"] = (P.grip_point().copy(), P.hand_yaw(), plat)
-    P.servo(np.array([plat[0], plat[1], 0.105]), plat[2], 255, 0.6, cb)  # open
-    P.servo(np.array([plat[0], plat[1], 0.32]), plat[2], 255, 0.8, cb)
+    P.servo(np.array([aim[0], aim[1], 0.105]), plat[2], 255, 0.6, cb)  # open
+    P.servo(np.array([aim[0], aim[1], 0.32]), plat[2], 255, 0.8, cb)
     prog = OneShotProgram()
     prog.learn(events)
     return prog

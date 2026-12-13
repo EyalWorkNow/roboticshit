@@ -1,0 +1,19 @@
+{
+  "path": "USK-PhysX.mp4",
+  "frames": 825,
+  "seconds": 33.0,
+  "sha256": "20092a153444fdb4b4caf0c12e370c11d669380fb7014220cb1958567f4ddd99",
+  "score": {
+    "original_synthesis": true,
+    "sample_rate": 48000,
+    "channels": 2,
+    "frames": 1584000,
+    "peak": 0.42293221696925776,
+    "not_simulator_microphone_audio": true,
+    "sha256": "d08196255ff11cf24a1cc7df10472e2b8901365642719c1908768a093f899adb"
+  },
+  "trace_sha256": "ac474ca139996560fcd44c7c80f185336fb558086c94f44325488f8641388b59",
+  "asset_sha256": "3c2616550a31f33e84d3c80b8e913ac5618c8888019b0c9490dae93493e647f3",
+  "playback": "25 fps. Trials 1 and 12 at half speed, other clips 1x plus holds.",
+  "visual": "OpenGL via MuJoCo, decorative station and fixed G1 mesh. Physics from ovphysx."
+}

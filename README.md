@@ -28,6 +28,31 @@ or just open `demo/usk_lab.html` directly in any modern browser.
 | `usk_walker.html` | Terrain walker: sculpt hills/ice/water live, goal flags, friction/drag identified through its own feet, terrain memory, autonomous patrol |
 | `usk_physics_gauntlet.html` | 2-D lab: adaptive physics gauntlet + **teach-by-dragging** (drag one demo, it compiles and replays in a relocated scene) |
 
+## NVIDIA PhysX press experiment
+
+[Watch the film](exam/physx/film/USK-PhysX.mp4) · [Open the 3D replay](exam/physx/G1.usdz) · [Review methods and results](isaac/PHYSX.md)
+
+A fixed G1 elbow probes a spring-loaded cap. Three demonstrations teach the
+task memory to select a press command from one measured height. The RBF and
+linear controllers both passed 12/12 simulated cases. The fixed command
+passed 2/12. The run used standalone NVIDIA ovphysx on CPU.
+
+![G1 simulated press](exam/physx/film/comparison.jpg)
+
+## One-shot and few-shot task memory for Panda
+
+The [task memory experiment](docs/TASK_MEMORY_HE.md) learns object-relative
+grasp and release parameters from successful simulated demonstrations.
+Its growing RBF network can fit an additional variable as a correction to
+an existing task. It reuses the Panda contact program and its scripted
+execution order. The force-memory experiment runs separately.
+
+```sh
+python3.11 tools/panda_task.py inspect --memory exam/task_memory/validation_v1/memory.json \
+  --task B --feature dial=0.4 --feature lane=0.5
+python3.11 tools/task_memory_trial.py --output exam/task_memory/my_new_trial
+```
+
 ## Build & test the C++ reference
 
 With CMake (≥ 3.20):

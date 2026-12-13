@@ -1,0 +1,1484 @@
+{
+  "tolerance_mm": 12.0,
+  "scenes": [
+    {
+      "seed": 73300,
+      "cube_xy_yaw": [
+        0.4677901214571478,
+        0.2829089984688822,
+        -0.489163383274002
+      ],
+      "plat_xy_yaw": [
+        0.5608041636958185,
+        -0.13058263062248562,
+        -0.24393646674438407
+      ]
+    },
+    {
+      "seed": 73301,
+      "cube_xy_yaw": [
+        0.4476073851957391,
+        0.30905252098328484,
+        0.3141891216034818
+      ],
+      "plat_xy_yaw": [
+        0.5589209138447785,
+        -0.08434595180306238,
+        0.39052055728162216
+      ]
+    },
+    {
+      "seed": 73302,
+      "cube_xy_yaw": [
+        0.3602926831371476,
+        0.24586528961022447,
+        0.44018326653947604
+      ],
+      "plat_xy_yaw": [
+        0.5117431176863674,
+        -0.07579058908541333,
+        -0.39504744457033764
+      ]
+    },
+    {
+      "seed": 73303,
+      "cube_xy_yaw": [
+        0.38933963939129484,
+        0.3001135259038406,
+        0.42333803711097795
+      ],
+      "plat_xy_yaw": [
+        0.5890728236851904,
+        -0.11459556919427179,
+        0.10442238786819313
+      ]
+    },
+    {
+      "seed": 73304,
+      "cube_xy_yaw": [
+        0.417098384640609,
+        0.3022289284406527,
+        0.02577413615487889
+      ],
+      "plat_xy_yaw": [
+        0.5751327252023091,
+        -0.149414045345513,
+        -0.19702961244081185
+      ]
+    },
+    {
+      "seed": 73305,
+      "cube_xy_yaw": [
+        0.4760837001649467,
+        0.3521486627791085,
+        -0.2861090952698495
+      ],
+      "plat_xy_yaw": [
+        0.5127182296184359,
+        -0.09879077467350189,
+        -0.0005487599553288813
+      ]
+    }
+  ],
+  "demonstrations": [
+    {
+      "actual_xy_m": [
+        -0.02995840683525695,
+        -0.0019519435054294568
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 1.9523866009941724,
+      "success": true,
+      "learning": "grew",
+      "seed": 0,
+      "task": "A",
+      "context": {}
+    },
+    {
+      "actual_xy_m": [
+        -0.0029790306149414794,
+        -0.029510152513484274
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.032
+      ],
+      "error_mm": 3.8825203039864826,
+      "success": true,
+      "learning": "grew",
+      "seed": 1,
+      "task": "B",
+      "context": {
+        "dial": -0.8
+      }
+    },
+    {
+      "actual_xy_m": [
+        -0.0069999514098467944,
+        0.03722583637896525
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.032
+      ],
+      "error_mm": 8.73548427964545,
+      "success": true,
+      "learning": "grew",
+      "seed": 2,
+      "task": "B",
+      "context": {
+        "dial": 0.8
+      }
+    },
+    {
+      "actual_xy_m": [
+        0.02342606130242894,
+        -0.001610241238911105
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.0
+      ],
+      "error_mm": 3.785600731124594,
+      "success": true,
+      "learning": "grew",
+      "seed": 3,
+      "task": "B",
+      "context": {
+        "dial": 0.0,
+        "lane": 0.5
+      }
+    }
+  ],
+  "trials": [
+    {
+      "actual_xy_m": [
+        -0.03137903237558532,
+        -0.0032050405841101857
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 3.489128177454342,
+      "success": true,
+      "phase": "one_shot",
+      "task": "A",
+      "context": {},
+      "seed": 73300,
+      "execution": "cube-platform xy err 32 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.027144705202793804,
+        0.0019433128044874222
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 3.4538634939785235,
+      "success": true,
+      "phase": "one_shot",
+      "task": "A",
+      "context": {},
+      "seed": 73301,
+      "execution": "cube-platform xy err 27 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.033166015922603605,
+        0.00039314218451697367
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 3.19033189487024,
+      "success": true,
+      "phase": "one_shot",
+      "task": "A",
+      "context": {},
+      "seed": 73302,
+      "execution": "cube-platform xy err 33 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.040202786287620314,
+        0.00507320442842075
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 11.394483367112397,
+      "success": true,
+      "phase": "one_shot",
+      "task": "A",
+      "context": {},
+      "seed": 73303,
+      "execution": "cube-platform xy err 41 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.032324179123759934,
+        0.0011887881739287027
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 2.6105604612408886,
+      "success": true,
+      "phase": "one_shot",
+      "task": "A",
+      "context": {},
+      "seed": 73304,
+      "execution": "cube-platform xy err 32 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.03132766594130551,
+        0.0009582853463857579
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 1.6373782876294414,
+      "success": true,
+      "phase": "one_shot",
+      "task": "A",
+      "context": {},
+      "seed": 73305,
+      "execution": "cube-platform xy err 31 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.0011298898157376216,
+        -0.020516202757506735
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 4.65539883818981,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73300,
+      "execution": "cube-platform xy err 21 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.0028540432787862112,
+        -0.015307362547887325
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 2.9368877536014013,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73301,
+      "execution": "cube-platform xy err 16 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.00413300818457954,
+        -0.01732223895744685
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 4.33936314617613,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73302,
+      "execution": "cube-platform xy err 18 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.010931240308615945,
+        -0.012445235024751252
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 11.494710466730567,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73303,
+      "execution": "cube-platform xy err 17 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.00273935388440557,
+        -0.016109118298589627
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 2.7415263097579383,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73304,
+      "execution": "cube-platform xy err 16 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.0013077573276509822,
+        -0.01653652145699457
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 1.4135361692720896,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73305,
+      "execution": "cube-platform xy err 17 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.001301886613509738,
+        -0.03509844993443325
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 19.14277144648834,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73300,
+      "execution": "cube-platform xy err 35 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.0027999351345162713,
+        -0.02984423690142689
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 14.124536528337085,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73301,
+      "execution": "cube-platform xy err 30 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.004215800113750997,
+        -0.03189040146378837
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 16.440128627217927,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73302,
+      "execution": "cube-platform xy err 32 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.011085815452614856,
+        -0.027029190065139205
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 15.637721628881863,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73303,
+      "execution": "cube-platform xy err 29 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.0027990527393380927,
+        -0.03067901729061277
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 14.943501760153298,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73304,
+      "execution": "cube-platform xy err 31 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.0020543807696679728,
+        -0.030998672328043972
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        -0.016
+      ],
+      "error_mm": 15.13871368217305,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": -0.4
+      },
+      "seed": 73305,
+      "execution": "cube-platform xy err 31 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.019187048331465385,
+        -0.020301683494056918
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 4.377827234875189,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73300,
+      "execution": "cube-platform xy err 28 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.022687500465994142,
+        -0.015120659694104335
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 2.827701916449365,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73301,
+      "execution": "cube-platform xy err 27 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.015535625805228045,
+        -0.017521259857083936
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 4.716446597145014,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73302,
+      "execution": "cube-platform xy err 23 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.009005599856278718,
+        -0.012513282421743968
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 11.53403806092117,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73303,
+      "execution": "cube-platform xy err 15 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.01711223929994112,
+        -0.016020517272637612
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 2.8878335858011366,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73304,
+      "execution": "cube-platform xy err 23 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.019179407341753267,
+        -0.016333932511793537
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 0.8859363595660699,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73305,
+      "execution": "cube-platform xy err 25 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.019284475768645885,
+        -0.0029198167787085148
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 13.099739235122591,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73300,
+      "execution": "cube-platform xy err 20 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.022680988659090268,
+        0.0023017294950926043
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 18.497053892490914,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73301,
+      "execution": "cube-platform xy err 23 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.01583786279701782,
+        -9.307386935711101e-05
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 16.442435495454372,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73302,
+      "execution": "cube-platform xy err 16 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.009259982739121169,
+        0.00490060697174087
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 23.49858171360898,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73303,
+      "execution": "cube-platform xy err 10 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.017108885892863895,
+        0.0014043587768700566
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 17.642852524875195,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73304,
+      "execution": "cube-platform xy err 17 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.019572211433089643,
+        0.0010904609768754242
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        -0.016
+      ],
+      "error_mm": 17.09581409176179,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": -0.4,
+        "lane": 0.5
+      },
+      "seed": 73305,
+      "execution": "cube-platform xy err 20 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.000657954322938711,
+        0.014461384752703234
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 1.673391995405687,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73300,
+      "execution": "cube-platform xy err 14 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.0029123853832714736,
+        0.019541818257729424
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 4.5854623748842185,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73301,
+      "execution": "cube-platform xy err 20 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.003648153754261647,
+        0.017530496765085155
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 3.95619086529827,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73302,
+      "execution": "cube-platform xy err 18 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.010112446450088866,
+        0.02239569777381061
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 11.965221402875956,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73303,
+      "execution": "cube-platform xy err 25 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.002515723878639333,
+        0.018739741726824122
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 3.71954988718492,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73304,
+      "execution": "cube-platform xy err 19 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.00045628507954134076,
+        0.018548717631417543
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 2.5892388144994842,
+      "success": true,
+      "phase": "two_shot",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73305,
+      "execution": "cube-platform xy err 19 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.00043710646964592327,
+        0.028742569878199693
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 12.750064673036308,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73300,
+      "execution": "cube-platform xy err 29 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.0028697462087626615,
+        0.03413699561247879
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 18.36262653189305,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73301,
+      "execution": "cube-platform xy err 34 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.0033577004353837593,
+        0.032097634049577425
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 16.444086298967505,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73302,
+      "execution": "cube-platform xy err 32 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.009570324409815544,
+        0.036952984809143004
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 23.035161855764954,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73303,
+      "execution": "cube-platform xy err 38 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.002354518309743243,
+        0.033306899399356944
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 17.46632540892268,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73304,
+      "execution": "cube-platform xy err 33 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.00010492219375007872,
+        0.03311652832966869
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.0,
+        0.016
+      ],
+      "error_mm": 17.116849906658995,
+      "success": false,
+      "phase": "nearest",
+      "task": "B",
+      "context": {
+        "dial": 0.4
+      },
+      "seed": 73305,
+      "execution": "cube-platform xy err 33 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.019445370511113686,
+        0.014391193786292429
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 1.7017259777080407,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73300,
+      "execution": "cube-platform xy err 24 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.02271252388558768,
+        0.01970702336062037
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 4.593452734715884,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73301,
+      "execution": "cube-platform xy err 30 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.01612756520199028,
+        0.017329296606214573
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 4.094237503141479,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73302,
+      "execution": "cube-platform xy err 24 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.009586586237430134,
+        0.022324802682634058
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 12.183690539599834,
+      "success": false,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73303,
+      "execution": "cube-platform xy err 24 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.017196716547311242,
+        0.018831183492196257
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 3.9842186288660413,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73304,
+      "execution": "cube-platform xy err 26 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.019732681528650296,
+        0.01851574650336548
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 2.5299090170044423,
+      "success": true,
+      "phase": "new_variable",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73305,
+      "execution": "cube-platform xy err 27 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.019284475768645885,
+        -0.0029198167787085148
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 18.933342068043746,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73300,
+      "execution": "cube-platform xy err 20 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.022680988659090268,
+        0.0023017294950926043
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 13.95816302440212,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73301,
+      "execution": "cube-platform xy err 23 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.01583786279701782,
+        -9.307386935711101e-05
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 16.622587423774704,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73302,
+      "execution": "cube-platform xy err 16 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.009259982739121169,
+        0.00490060697174087
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 15.444885767131545,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73303,
+      "execution": "cube-platform xy err 10 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.017108885892863895,
+        0.0014043587768700566
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 14.87922321543741,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73304,
+      "execution": "cube-platform xy err 17 mm"
+    },
+    {
+      "actual_xy_m": [
+        0.019572211433089643,
+        0.0010904609768754242
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        0.02,
+        0.016
+      ],
+      "error_mm": 14.915674873771344,
+      "success": false,
+      "phase": "new_variable_replay",
+      "task": "B",
+      "context": {
+        "dial": 0.4,
+        "lane": 0.5
+      },
+      "seed": 73305,
+      "execution": "cube-platform xy err 20 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.03137903237558532,
+        -0.0032050405841101857
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 3.489128177454342,
+      "success": true,
+      "phase": "return_after_reload",
+      "task": "A",
+      "context": {},
+      "seed": 73300,
+      "execution": "cube-platform xy err 32 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.027144705202793804,
+        0.0019433128044874222
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 3.4538634939785235,
+      "success": true,
+      "phase": "return_after_reload",
+      "task": "A",
+      "context": {},
+      "seed": 73301,
+      "execution": "cube-platform xy err 27 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.033166015922603605,
+        0.00039314218451697367
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 3.19033189487024,
+      "success": true,
+      "phase": "return_after_reload",
+      "task": "A",
+      "context": {},
+      "seed": 73302,
+      "execution": "cube-platform xy err 33 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.040202786287620314,
+        0.00507320442842075
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 11.394483367112397,
+      "success": true,
+      "phase": "return_after_reload",
+      "task": "A",
+      "context": {},
+      "seed": 73303,
+      "execution": "cube-platform xy err 41 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.032324179123759934,
+        0.0011887881739287027
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 2.6105604612408886,
+      "success": true,
+      "phase": "return_after_reload",
+      "task": "A",
+      "context": {},
+      "seed": 73304,
+      "execution": "cube-platform xy err 32 mm"
+    },
+    {
+      "actual_xy_m": [
+        -0.03132766594130551,
+        0.0009582853463857579
+      ],
+      "on_platform": true,
+      "warnings": 0,
+      "target_xy_m": [
+        -0.03,
+        0.0
+      ],
+      "error_mm": 1.6373782876294414,
+      "success": true,
+      "phase": "return_after_reload",
+      "task": "A",
+      "context": {},
+      "seed": 73305,
+      "execution": "cube-platform xy err 31 mm"
+    }
+  ],
+  "sources": {
+    "tools/task_memory_trial.py": "ed5144812a3af0ca427b40c4822a470a9ee1118f2811f6142ed6b677dfd4a568",
+    "tools/panda_task.py": "6d0d38f9f6d4c9e961b34fa2af9c98b510acb27fb2f3a6e7f6fb7e80a17208e9",
+    "mujoco/usk_oneshot_panda.py": "bf2f500d1bb14398adacc00181d8cbe78243ca52bfac6f8adc00b06a77afcbd4",
+    "mujoco/usk_task_memory.py": "5af8ec9435e7875eaca686be883d30a58b2194223d80c9f5ec107f2929cde85b",
+    "mujoco/usk_growing_memory.py": "004c149dc7e905f676a4ed31234fff6fe76bbd19a5c3c17d274dc9a005d78629",
+    "mujoco/usk_panda_task.py": "09948017c795d8ea335c451d5af15cbdef52984b680676d4e23e53e0aa222d96"
+  },
+  "mujoco": "3.12.0",
+  "numpy": "1.26.4",
+  "scope": "Scripted contact demonstrations and relocated simulated placements",
+  "memory": {
+    "tasks": 2,
+    "variables": [
+      "dial",
+      "lane"
+    ],
+    "heads": 3,
+    "units": 4,
+    "budget": 64,
+    "transfer_links": 1,
+    "output_weights": 40,
+    "disputed": 0
+  },
+  "summary": {
+    "one_shot": {
+      "successes": 6,
+      "count": 6,
+      "mean_error_mm": 4.295957613714306
+    },
+    "two_shot": {
+      "successes": 12,
+      "count": 12,
+      "mean_error_mm": 4.672539835323039
+    },
+    "nearest": {
+      "successes": 0,
+      "count": 12,
+      "mean_error_mm": 16.716874029041254
+    },
+    "new_variable": {
+      "successes": 11,
+      "count": 12,
+      "mean_error_mm": 4.693084846316139
+    },
+    "new_variable_replay": {
+      "successes": 0,
+      "count": 12,
+      "mean_error_mm": 16.75252944382289
+    },
+    "return_after_reload": {
+      "successes": 6,
+      "count": 6,
+      "mean_error_mm": 4.295957613714306
+    }
+  },
+  "same_return_xy": true,
+  "source_changed_during_run": false
+}
