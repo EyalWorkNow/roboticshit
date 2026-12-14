@@ -122,14 +122,12 @@ def simulate():
 
     def advance(tip,label,phase):
         if held is not None:
-            # Ideal suction servo, capped speed. The top sheet alone is driven during dispatch.
-            body=sheets[held]
+            # A moving world anchor represents the ideal vacuum tool at the solved tip.
             goal=tip-[0,0,PARTS[held][2][2]/2]
-            error=goal-body.get_world_pose()[0]
+            error=goal-sheets[held].get_world_pose()[0]
             if np.linalg.norm(error)>.025:
                 raise RuntimeError('lost vacuum contact')
-            body.set_linear_velocity(np.clip(85*error+[0.,0.,9.81/120],-.65,.65))
-            body.set_angular_velocity(np.zeros(3))
+            suction.GetLocalPos0Attr().Set(Gf.Vec3f(*map(float,goal)))
         capture=len(rows)%6==0
         if len(rows) in (420,2340):
             camera.set_world_pose(*close)
@@ -167,11 +165,15 @@ def simulate():
                 if np.linalg.norm(gap)>.001:
                     raise RuntimeError(f'cup missed sheet {gap}')
                 held=which
+                suction=UsdPhysics.FixedJoint.Define(stage,'/World/Vacuum'+label)
+                suction.CreateBody1Rel().SetTargets([sheets[held].prim_path])
+                suction.CreateLocalPos0Attr(Gf.Vec3f(*map(float,poses()[held])))
             if phase=='lift' and idx==3 and min(poses()[:,2])<TABLE+.04:
                 raise RuntimeError('bond failed during lift')
             if phase=='seat':
                 for _ in range(25):
                     advance(tip,label,'hold')
+                suction.GetJointEnabledAttr().Set(False)
                 held=None
                 for _ in range(50):
                     advance(tip,label,'release')
