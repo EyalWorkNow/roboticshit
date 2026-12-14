@@ -5,7 +5,6 @@ app = SimulationApp(dict(headless=True, renderer='RayTracedLighting', width=800,
                          multi_gpu=False, extra_args=['--allow-root']))
 import json
 import os
-import subprocess
 from pathlib import Path
 
 import imageio_ffmpeg
@@ -40,9 +39,9 @@ def box(name, center, dims, color):
 
 def setup():
     light = UsdLux.DomeLight.Define(stage,'/World/Sky')
-    light.CreateIntensityAttr(540.)
+    light.CreateIntensityAttr(310.)
     key = UsdLux.DistantLight.Define(stage,'/World/Key')
-    key.CreateIntensityAttr(2100.)
+    key.CreateIntensityAttr(1250.)
     key.AddRotateXYZOp().Set((23.,25.,-24.))
     box('Floor',(0,0,-.02),(5,5,.04),dark)
     box('Wall',(-.82,0,1.),(.03,4,2.),dark)
@@ -74,14 +73,13 @@ def setup():
     return sheets
 
 
-def camera_at(eye, center):
+def view(eye, center):
     front=np.subtract(center,eye)
     front=front/np.linalg.norm(front)
     left=np.cross([0,0,1],front)
     left/=np.linalg.norm(left)
     q=Rotation.from_matrix(np.stack([front,left,np.cross(front,left)],axis=1)).as_quat()
-    return Camera(prim_path='/World/Cam',position=np.array(eye),orientation=np.roll(q,1),
-                  resolution=(800,448))
+    return np.array(eye),np.roll(q,1)
 
 
 def bond(lower,upper,index):
@@ -92,7 +90,8 @@ def bond(lower,upper,index):
     p,q=lower.get_world_pose()
     u,v=upper.get_world_pose()
     inv=Rotation.from_quat(np.roll(q,-1)).inv()
-    delta=inv.apply(u-p)
+    # USD joint frames are in local coordinates of the scaled cube.
+    delta=inv.apply(u-p) / lower.get_local_scale()
     joint.CreateLocalPos0Attr(Gf.Vec3f(*map(float,delta)))
     rot=(inv*Rotation.from_quat(np.roll(v,-1))).as_quat()
     joint.CreateLocalRot0Attr(Gf.Quatf(float(rot[3]),Gf.Vec3f(*map(float,rot[:3]))))
@@ -100,7 +99,11 @@ def bond(lower,upper,index):
 
 def simulate():
     sheets=setup()
-    camera=camera_at((1.18,-1.14,1.38),(.18,-.11,.93))
+    wide=view((1.20,-1.10,1.43),(.15,-.11,1.01))
+    close=view((1.13,-.68,1.42),(.29,-.12,.84))
+    camera=Camera(prim_path='/World/Cam',position=wide[0],orientation=wide[1],resolution=(800,448))
+    lens=UsdGeom.Camera.Get(stage,'/World/Cam').GetFocalLengthAttr()
+    lens.Set(20.)
     world.reset()
     camera.initialize()
     arm=Arm()
@@ -128,6 +131,12 @@ def simulate():
             body.set_linear_velocity(np.clip(85*error+[0.,0.,9.81/120],-.65,.65))
             body.set_angular_velocity(np.zeros(3))
         capture=len(rows)%6==0
+        if len(rows) in (420,2340):
+            camera.set_world_pose(*close)
+            lens.Set(38.)
+        if len(rows)==1590:
+            camera.set_world_pose(*wide)
+            lens.Set(20.)
         world.step(render=capture)
         rows.append([label,phase,arm.q.tolist(),tip.tolist(),held,poses().tolist()])
         if capture:
@@ -186,5 +195,9 @@ def simulate():
 
 try:
     simulate()
+except Exception:
+    import traceback
+    traceback.print_exc()
+    raise
 finally:
     app.close()
