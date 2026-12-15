@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>USK / Grip lab</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f3f4ef;--ink:#121917;--mute:#59645e;--line:#d9ded7;--orange:#fd6a31;--green:#006e54;--red:#b33f23;--mono:"SFMono-Regular",Consolas,monospace}
+body{margin:0;background:var(--paper);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+main{width:min(1330px,94%);margin:auto;padding-bottom:24px}
+.row,header,section,.brand,.status,nav,footer{display:flex;align-items:center;gap:12px}
+.row,header,section,footer{justify-content:space-between}
+header{height:62px;border-bottom:1px solid var(--line)}
+.brand{font-size:25px;font-weight:850;letter-spacing:-1.4px;gap:7px}
+.brand svg{width:33px;height:26px}
+small,.mono,th{font:11px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.brand small{border-left:1px solid #c5c9c3;margin-left:8px;padding-left:16px}
+.status{gap:8px;color:var(--green)}
+.status:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+h1,h2,p{margin:0}
+h1{font-size:clamp(32px,3.5vw,54px);font-weight:620;line-height:1.08;letter-spacing:-.052em}
+h2{font-size:20px;font-weight:620;letter-spacing:-.036em}
+section{margin:22px 0;align-items:flex-end}
+section p{font-size:16px;margin-top:8px;color:var(--mute)}
+button,a{font:inherit;font-size:14px;font-weight:550;cursor:pointer;background:transparent;color:inherit;padding:9px 13px;border:1px solid var(--line);border-radius:7px;text-decoration:none;transition:background .15s}
+button:hover:enabled,a:hover{background:#e6eae5}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #4a83ff;outline-offset:2px}
+#guide,.strong{background:var(--ink);color:white;border-color:var(--ink)}
+#guide{white-space:nowrap;font-size:15px;padding:13px 18px}
+#guide span{color:var(--orange);margin-right:9px}
+#guide:hover:enabled,.strong:hover:enabled{background:#39433f}
+.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(390px,1fr);gap:18px}
+.left{display:grid;grid-template-rows:1fr auto;gap:14px}
+.scene,.panel{overflow:hidden;border-radius:13px;position:relative}
+.scene{min-height:410px;color:#fff;background:#121e2b}
+.scene img{position:absolute;height:100%;width:100%;object-fit:cover;object-position:50% 55%}
+.overlay{position:absolute;inset:0 0 auto;padding:16px;background:linear-gradient(#05131e90,transparent)}
+.tag,#camera{background:#0b151bd6;border-radius:7px;border:1px solid #ffffff35;padding:8px 11px;color:#fff}
+#camera{font-size:13px}
+#camera:hover:enabled{background:#263942}
+.readout{position:absolute;bottom:0;width:100%;padding:56px 20px 16px;background:linear-gradient(transparent,#050b11ee)}
+.readout small{color:#e0e6e9}
+#phase{font-size:clamp(21px,2.1vw,32px);font-weight:570;letter-spacing:-.035em}
+.big{font:500 26px/1.5 var(--mono);letter-spacing:-.05em}
+.panel{background:white;border:1px solid var(--line)}
+.block{padding:18px 21px}
+.block+.block{border-top:1px solid var(--line)}
+.pill{font:12px var(--mono);background:#eaf5ef;color:var(--green);border-radius:6px;padding:5px 9px}
+nav{margin:13px 0 15px;padding:4px;background:#f0f2ee;border-radius:9px;gap:4px}
+nav button{flex:1;border:0;padding:7px 0;font-size:13px}
+nav button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #1824192b;opacity:1}
+label{display:grid;grid-template-columns:101px 1fr 72px;gap:10px;align-items:center;margin:10px 0;font-size:14px}
+input{width:100%;margin:0;accent-color:var(--ink);cursor:pointer}
+output{font:13px var(--mono);text-align:right}
+.actions{margin-top:15px;gap:8px}
+.actions button{flex:1;padding:11px 4px}
+#learn{background:var(--orange);border-color:transparent;color:#18110c}
+#learn:hover:enabled{background:#ff8759}
+.sub,footer{color:var(--mute);font-size:13px;line-height:1.45}
+.sub{margin-top:9px}
+#manual{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+#manual label{flex:1;grid-template-columns:65px 1fr 60px;margin:0}
+#manual input{accent-color:#838e87}
+#fixed{font-size:13px;padding:8px 10px}
+#chart{display:block;width:100%;margin-top:7px;max-height:155px}
+#note{min-height:38px}
+.score{display:grid;grid-template-columns:repeat(3,1fr);padding:17px 0}
+.score div{padding:0 20px}
+.score div+div{border-left:1px solid var(--line)}
+.score strong{display:block;font-size:clamp(21px,2vw,30px);letter-spacing:-.04em;font-weight:570;margin-top:2px}
+.evidence{margin-top:16px}
+#memory{display:flex;gap:7px;flex-wrap:wrap;margin:13px 0}
+.memory{padding:7px 10px;font-size:13px;background:#f2f7f4;color:#095c47;border:1px solid #d8e9de;border-radius:7px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{text-align:right;padding:8px 2px;border-top:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+.ok{color:var(--green)}
+.bad{color:var(--red)}
+footer{margin:13px 0}
+#alert{background:#ffe3d5;padding:11px 16px;margin-bottom:15px;border-radius:7px}
+#reset{font-size:13px}
+dialog{border:1px solid var(--line);border-radius:12px;max-width:min(390px,92vw);padding:24px;color:var(--ink)}
+dialog::backdrop{background:#08101788}
+dialog .row{margin-top:17px}
+@media(min-width:1250px){.scene{min-height:488px}}
+@media(max-width:1020px){.brand small{display:none}.block{padding:15px}.score div{padding:0 10px}.score small{font-size:10px}.readout{padding:50px 13px 12px}.big{font-size:21px}}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr);gap:12px}section,footer{flex-direction:column;align-items:flex-start}section{margin:16px 0}section p{font-size:14px}#guide{width:100%}.scene{min-height:0;aspect-ratio:1.32}.left{gap:10px}.brand{font-size:20px}.brand svg{width:24px}header{height:55px}header a{font-size:12px;padding:7px}.mono{font-size:10px}.overlay{padding:10px}.readout small{font-size:10px}#phase{font-size:19px}.readout{padding-top:30px}.big{font-size:18px}.score div{padding:0 9px}.score strong{font-size:18px}.score small{font-size:9px}.score{padding:10px 0}.wide{display:none}td,th{font-size:12px}h2{font-size:18px}#chart{max-height:170px}}
+</style>
+<main>
+<header>
+ <div class="brand"><svg viewBox="0 0 36 28" aria-hidden="true"><path fill="#f96524" d="M0 26 9 2h7L7 26zm11 0 9-24h7l-9 24zm11 0 9-24h5l-8 24z"/></svg>USK<small>Physical AI Lab &nbsp; / &nbsp; G1</small></div>
+ <div class="row"><span id="status" class="status mono">Connecting</span><a href="/results.json" download="grip-trials.json">Export data ↓</a></div>
+</header>
+<section>
+ <div><h1>One grasp to remember.</h1><p id="summary">Find a grip that holds without crushing. Try it again on a fresh copy.</p></div>
+ <button id="guide" disabled><span>▶</span>Run guided experiment</button>
+</section>
+<div id="alert" hidden role="alert"></div>
+<div class="grid">
+ <div class="left">
+  <div class="scene">
+   <img id="view" alt="Live simulation of the Unitree G1 with a parallel gripper transferring a fragile package">
+   <div class="row overlay"><span id="cam" class="mono tag">01 / Unitree G1</span><button id="camera" disabled>Close-up ↗</button></div>
+   <div class="row readout">
+    <div><small id="stage">G1 / Ready</small><div id="phase" aria-live="polite">Waiting for a product</div></div>
+    <div style="text-align:right"><small>Jaw contact</small><div id="contact" class="big">—</div></div>
+   </div>
+  </div>
+  <div class="panel score">
+   <div><small>Grip target</small><strong id="force">—</strong></div>
+   <div><small>Force search</small><strong id="probe">—</strong></div>
+   <div><small>Memory units</small><strong id="units">0</strong></div>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="block">
+   <div class="row"><h2>Product settings</h2><small id="part"></small></div>
+   <nav id="tabs" aria-label="Product presets"><button>Light</button><button>Medium</button><button>Heavy</button><button>Random</button></nav>
+   <label>Mass<input type="range"><output></output></label>
+   <label>Width<input type="range"><output></output></label>
+   <label>Friction<input type="range"><output></output></label>
+   <label>Damage limit<input type="range"><output></output></label>
+   <div class="row actions"><button id="learn" disabled>Learn &amp; verify</button><button class="strong" id="recall" disabled>Recall only</button></div>
+   <p class="sub">Learn in one continuous grasp, then test a fresh copy. Recall keeps the network frozen.</p>
+   <div id="manual"><label>Fixed grip<input type="range" min="20" max="650" value="180" step="5"><output>1.80 N</output></label><button id="fixed" disabled>Test fixed</button></div>
+  </div>
+  <div class="block">
+   <div class="row"><h2>Contact force</h2><span class="pill" id="mode">Ready</span></div>
+   <svg viewBox="0 0 410 145" id="chart" role="img" aria-label="Maximum force across both pads over time. Dashed line shows damage limit."></svg>
+   <p id="note" class="sub"></p>
+  </div>
+ </div>
+</div>
+<div class="panel block evidence">
+ <div class="row"><h2>Grip memory</h2><div class="row"><small id="count"></small><button id="reset" disabled>Clear memory</button></div></div>
+ <div id="memory"></div>
+ <table><thead><tr><th>Product</th><th>Mode</th><th>Grip</th><th class="wide">Lift</th><th class="wide">Search</th><th class="wide">Time</th><th>Result</th></tr></thead><tbody id="history"></tbody></table>
+</div>
+<footer><span>MuJoCo · Kinematic G1 arm · Dynamic parallel jaws and rigid packages</span><span>Damage = either jaw above the limit for 20 ms continuously.</span></footer>
+</main>
+<dialog id="confirm"><h2>Clear saved grip memory?</h2><p class="sub">This removes all saved grips and session trials. Export the results first if you need them.</p><div class="row"><button id="cancel">Cancel</button><button class="strong" id="erase">Clear saved grips</button></div></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const inputs=[...document.querySelectorAll('input')],tabs=[...$('tabs').children];
+const modes={fixed:'Fixed',learn:'Learning',recall:'Recall'};
+const results={intact:'Delivered intact',damaged:'Damage detected',slipped:'Lost grip',unknown:'No supported grip',missed:'Placement failed'};
+const intro=$('summary').textContent;
+const newtons=n=>n==null?'—':n.toFixed(2)+' N';
+const fmt=(n,i)=>[n+' g',n+' mm',(n/100).toFixed(2),newtons(n/100),newtons(n/100)][i];
+let state,selected,active=false,busy=false,timer;
+function select(values){
+ selected=values.slice(0,4);
+ const match=state.presets.findIndex(p=>p.every((n,i)=>n===selected[i]));
+ tabs.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(i===match)));
+ $('part').textContent=match<0?'Custom':'Product '+'ABC'[match];
+ selected.forEach((v,i)=>{
+  const node=inputs[i];
+  [node.min,node.max]=state.bounds[i];node.value=v;
+  node.nextElementSibling.value=fmt(v,i);
+ });
+}
+inputs.forEach((node,i)=>node.oninput=()=>{
+ if(i<4)select(inputs.map(n=>+n.value));
+ else node.nextElementSibling.value=fmt(+node.value,i);
+});
+tabs.forEach((b,i)=>b.onclick=()=>select(i<3?state.presets[i]:state.bounds.map(([lo,hi])=>lo+Math.floor(Math.random()*(1+hi-lo)))));
+function graph(d){
+ const limit=d.current.part[3]/100, end=Math.max(4.5,d.tick/100);
+ const top=Math.max(1.5,Math.ceil(1.18*Math.max(limit,d.current.peak)*2)/2);
+ const x=t=>30+365*t/end, y=f=>119-102*f/top;
+ let s='<g font-family="monospace" font-size="10" fill="#5e6760">';
+ for(let i=0;i<=4;i++){
+  const a=top*i/4;
+  s+='<path stroke="#e6e9e3" d="M30 '+y(a)+'H395"/><text x="0" y="'+(y(a)+3)+'">'+a.toFixed(1)+'</text>';
+  s+='<text x="'+(x(i)-4)+'" y="136">'+i+'s</text>';
+ }
+ const ly=y(limit);
+ s+='<rect x="30" y="12" width="365" height="'+(ly-12)+'" fill="#f4683310"/><path stroke="#ce5735" stroke-dasharray="5 4" d="M30 '+ly+'H395"/><text x="393" y="'+(ly-5)+'" text-anchor="end" fill="#b13d20">LIMIT '+newtons(limit)+'</text>';
+ const points=d.series.map(([t,n])=>x(t/1000).toFixed(2)+','+y(n).toFixed(2));
+ if(points.length){
+  const last=points[points.length-1].split(','),color=d.current.damage?'#d54123':'#037858';
+  s+='<polyline points="'+points.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round"/><circle cx="'+last[0]+'" cy="'+last[1]+'" r="3.5" fill="'+color+'"/>';
+ }
+ $('chart').innerHTML=s+'</g>';
+}
+function historyRows(d){
+ $('count').textContent=d.count>8?'Last 8 of '+d.count:d.count+' trials';
+ $('history').innerHTML=d.rows.slice().reverse().map(r=>{
+  const c=r.result==='intact'?'ok':r.result==='unknown'?'':'bad';
+  return '<tr><td>'+r.part[0]+' g · '+r.part[1]+' mm</td><td>'+modes[r.mode]+'</td><td>'+newtons(r.target)+'</td><td class="wide">'+r.lift.toFixed(1)+' mm</td><td class="wide">'+r.probe_ms+' ms</td><td class="wide">'+(r.duration_ms/1000).toFixed(2)+' s</td><td class="'+c+'">'+results[r.result]+'</td></tr>';
+ }).join('');
+ const units=d.memory.units;
+ $('memory').innerHTML=units.map(u=>'<span class="memory">'+Math.round(u.context.load*50)+' g · '+Math.round(u.context.width*8)+' mm · μ '+(u.context.traction/10).toFixed(2)+' → <b>'+newtons(u.target[0]*d.force_unit)+'</b></span>').join('')||'<span class="sub">No saved grips. Successful transfers create a memory on this computer.</span>';
+}
+function lock(){
+ for(const node of [...inputs,...tabs,$('learn'),$('fixed'),$('recall'),$('reset'),$('guide')])node.disabled=!state||busy||state.running;
+ $('camera').disabled=!state||busy;
+ if(state&&!state.count&&!state.memory.units.length)$('reset').disabled=true;
+}
+function render(d){
+ const prev=state;state=d;
+ const r=d.current,t=d.tick,n=d.memory.units.length;
+ if(!selected||d.running||prev?.running||(!d.count&&prev?.count))select(r.part);
+ if(d.running&&r.mode==='fixed'&&d.remaining){inputs[4].value=r.fixed*100;inputs[4].nextElementSibling.value=newtons(r.fixed)}
+ $('view').src='data:image/jpeg;base64,'+d.image;
+ $('status').textContent='Live · '+d.engine;
+ $('guide').innerHTML=d.running?'Running · '+(d.remaining+1)+' left':n?'<span>▶</span>Compare fixed vs memory':'<span>▶</span>Run guided experiment';
+ $('camera').textContent=d.detail?'Wide view ↙':'Close-up ↗';
+ $('cam').textContent=d.detail?'02 / Gripper':'01 / Unitree G1';
+ $('contact').textContent=newtons(r.force);
+ $('mode').textContent=t?modes[r.mode]+' · '+(t/100).toFixed(2)+' s':'Ready';
+ $('stage').textContent=t?modes[r.mode]+' / '+r.part[0]+' g / '+r.part[1]+' mm / μ '+(r.part[2]/100).toFixed(2):'G1 / Ready';
+ $('phase').textContent=r.result?results[r.result]:r.phase;
+ $('force').textContent=newtons(r.target);
+ $('probe').textContent=t?r.probe_ms+' ms':'—';
+ $('units').textContent=n;
+ $('summary').textContent=!t?intro:r.result==='intact'&&r.mode==='recall'?'Recalled '+newtons(r.target)+' on a fresh copy. No force search or memory update.':r.update&&!['grew','updated','relearned'].includes(r.update)?'Learning stopped · '+r.update:r.update?'Grip saved. Testing on a fresh copy with memory frozen.':r.result==='damaged'?'Contact exceeded the limit for 20 ms. Memory unchanged.':r.result==='slipped'?'The product slipped out of the jaws. Memory unchanged.':r.result==='unknown'?'No matching experience. Try Learn & verify on this product.':r.mode==='learn'?'Increase force until the package starts to lift. Save only after delivery.':r.mode==='recall'?'Match load, width and surface feel to a saved grip.':'Apply one preset force regardless of the product.';
+ $('note').textContent=!t?'The damage limit is hidden from the controller. The graph samples the stronger jaw every 10 ms.':r.result==='damaged'?'Threshold exceeded for 20 ms. A red package marks simulated damage.':r.mode==='recall'?'A fixed 0.5 mm sensing stroke checks surface friction. The network selects one force.':r.mode==='learn'?'The first grasp searches for lift-off, then adds 15% holding force. Contact is checked every millisecond.':'Fixed force ignores weight and friction. Watch for crushing or loss of grip.';
+ graph(d);
+ if(prev?.count!==d.count||prev?.memory.units.length!==n)historyRows(d);
+ lock();
+}
+function message(text){$('alert').textContent=text;$('alert').hidden=!text}
+async function control(action){
+ busy=true;lock();message('');
+ try{
+  const response=await fetch('/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,part:[...selected,+inputs[4].value]})});
+  if(!response.ok)throw Error((await response.json()).error);
+  await new Promise(resolve=>setTimeout(resolve,150));
+ }catch(e){message(e.message)}
+ finally{busy=false;lock();poll()}
+}
+for(const id of ['learn','recall','fixed','camera'])$(id).onclick=()=>control(id);
+$('guide').onclick=()=>control(state.memory.units.length?'compare':'guide');
+$('reset').onclick=()=>$('confirm').showModal();
+$('cancel').onclick=()=>$('confirm').close();
+$('erase').onclick=()=>{$('confirm').close();control('reset')};
+async function poll(){
+ if(active)return;
+ clearTimeout(timer);active=true;
+ try{
+  const res=await fetch('/state',{cache:'no-store'});
+  if(!res.ok)throw Error('Unavailable');
+  render(await res.json());
+  if($('alert').textContent.startsWith('Disconnected'))message('');
+ }catch(e){state=null;lock();$('status').textContent='Offline';message('Disconnected from the local simulator. Retrying…')}
+ finally{active=false;timer=setTimeout(poll,state?.running?37:850)}
+}
+lock();poll();
+</script>
+</html>

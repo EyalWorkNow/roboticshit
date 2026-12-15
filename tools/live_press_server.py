@@ -70,7 +70,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") != server.host:
             return self.send_error(403)
         if self.path == "/":
-            return self.send_body((ROOT / "demo/live_press.html").read_bytes(), "text/html; charset=utf-8")
+            return self.send_body((ROOT / self.server.page).read_bytes(), "text/html; charset=utf-8")
         if self.path == "/state":
             return self.send_body(server.frame)
         if self.path == "/results.json":
@@ -104,9 +104,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve(port, launch):
-    session = Session()
-    camera = Camera()
+    run_viewer(port, launch, Session(), Camera(), "demo/live_press.html", lambda trial: trial.tick == TICKS)
+
+
+def run_viewer(port, launch, session, camera, page, finished):
     with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        server.page = page
         server.session = session
         server.host = f"127.0.0.1:{server.server_port}"
         server.url = "http://" + server.host
@@ -129,7 +132,7 @@ def serve(port, launch):
                         while now >= next_tick:
                             session.step()
                             next_tick += .01
-                            if session.trial.tick == TICKS:
+                            if finished(session.trial):
                                 next_tick = now + .8
                                 break
                     state = session.snapshot()
