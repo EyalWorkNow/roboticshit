@@ -137,6 +137,10 @@ class Trial:
                       command if start is None else start + (command-start)*k)
             yield
 
+    def accepts(self, features):
+        """An optional supervisor can veto the grip after the common sensing stroke."""
+        return True
+
     def sequence(self):
         row = self.row
         yield from self.segment("Approach", 45, 0., 0., 0.)
@@ -155,6 +159,11 @@ class Trial:
             return "missed"
         features = context(load, width, float(np.median(readings)))
         row.update(context=features, scale_n=load)
+        if not self.accepts(features):
+            row["refusal"] = "previous_damage"
+            yield from self.segment("Release", 15, 0., .0005, -.2)
+            yield from self.segment("Retract", 30, 0., RAISE, 0.)
+            return "blocked"
         if self.mode == "recall":
             answer = self.memory.predict(TASK, features, trace=row["activation"])
             if answer.value is None:
